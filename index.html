@@ -2808,13 +2808,17 @@
             <!-- Live Canvas Preview of Attached File with Stamped Endorsement -->
             <div class="stamped-canvas-box" id="stampedCanvasWrap">
               <div class="canvas-interaction-bar">
-                <span><strong>ลากวางและปรับขนาดอิสระ:</strong> ลากกรอบคำเกษียนหรือ<strong>รูปลายเซ็นดิจิทัล</strong>เพื่อย้ายจุดวาง • ลากจุดมุมเพื่อย่อ-ขยายขนาดแยกอิสระ</span>
+                <span><strong>กรอบเกษียนแยกตามผู้เกษียน:</strong> กรอบธุรการขึ้นก่อน กรอบรอง ผอ. และ ผอ. จะขึ้นเมื่อหนังสือเดินถึงขั้นนั้น • ลากแต่ละกรอบไปวางในพื้นที่ว่างใดก็ได้ • ลากจุดมุม/ขอบเพื่อย่อ-ขยาย • ลากรูปลายเซ็นแยกได้</span>
+                <label class="rule-toggle" style="font-size: 12px; padding: 3px 8px;">
+                  <input type="checkbox" id="chkShowAllEndorseBoxes">
+                  แสดงทุกกรอบล่วงหน้า (จัดวางตำแหน่ง)
+                </label>
                 <div style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btnResetSigTransforms" style="padding: 3px 9px; font-size: 12px;">
                     รีเซ็ตตำแหน่งลายเซ็น
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btnResetStampRect" style="padding: 3px 9px; font-size: 12px;">
-                    รีเซ็ตกรอบเกษียน
+                    รีเซ็ตตำแหน่งทุกกรอบ
                   </button>
                 </div>
               </div>
@@ -4405,6 +4409,97 @@
       let dragResizeState = null;
       let activeCanvasSigRects = [];
 
+      let activeCanvasBoxes = [];
+      let selectedEndorseBoxKey = '';
+
+      function getDefaultTierRects(placement) {
+        if (placement === 'page1') {
+          return {
+            tier1: { x: 44, y: 560, w: 345, h: 250 },
+            tier2: { x: 405, y: 560, w: 345, h: 250 },
+            tier3: { x: 44, y: 822, w: 706, h: 170 },
+            staff: { x: 44, y: 1002, w: 706, h: 100 }
+          };
+        }
+        if (placement === 'sheet') {
+          return {
+            tier1: { x: 44, y: 114, w: 345, h: 340 },
+            tier2: { x: 405, y: 114, w: 345, h: 340 },
+            tier3: { x: 44, y: 472, w: 706, h: 280 },
+            staff: { x: 44, y: 770, w: 706, h: 300 }
+          };
+        }
+        return {
+          tier1: { x: 44, y: 380, w: 345, h: 290 },
+          tier2: { x: 405, y: 380, w: 345, h: 290 },
+          tier3: { x: 44, y: 688, w: 706, h: 230 },
+          staff: { x: 44, y: 935, w: 706, h: 160 }
+        };
+      }
+
+      function getDocTierRects(doc, placement) {
+        doc.tierRects = doc.tierRects || {};
+        const defs = getDefaultTierRects(placement);
+        if (!doc.tierRects[placement]) doc.tierRects[placement] = {};
+        Object.keys(defs).forEach(k => {
+          if (!doc.tierRects[placement][k]) doc.tierRects[placement][k] = Object.assign({}, defs[k]);
+        });
+        return doc.tierRects[placement];
+      }
+
+      function rectsOverlap(a, b, gap) {
+        const g = gap || 0;
+        return a.x < b.x + b.w + g && a.x + a.w + g > b.x && a.y < b.y + b.h + g && a.y + a.h + g > b.y;
+      }
+
+      // When a box appears for the first time, put it where it does not cover boxes already placed
+      function placeNewlyVisibleBoxes(doc, placement, visibleKeys, rects) {
+        doc.tierShown = doc.tierShown || {};
+        const shown = doc.tierShown[placement] = doc.tierShown[placement] || {};
+        visibleKeys.forEach(key => {
+          if (shown[key]) return;
+          const r = rects[key];
+          const others = visibleKeys.filter(k => k !== key && shown[k]).map(k => rects[k]);
+          if (others.some(o => rectsOverlap(r, o, 6))) {
+            const W = 794, H = 1123;
+            const tryFit = (w, h, y0, downward) => {
+              const xs = [44, 405, Math.round((W - w) / 2), W - w - 44].filter(x => x >= 4 && x + w <= W - 4);
+              const ys = [];
+              if (downward) { for (let y = y0; y + h <= H - 4; y += 12) ys.push(y); }
+              else { for (let y = Math.min(y0 - 12, H - h - 4); y >= 60; y -= 12) ys.push(y); }
+              for (const y of ys) {
+                for (const x of xs) {
+                  const cand = { x, y, w, h };
+                  if (!others.some(o => rectsOverlap(cand, o, 6))) return cand;
+                }
+              }
+              return null;
+            };
+            const sizes = [[r.w, r.h], [Math.min(r.w, 345), r.h], [Math.min(r.w, 345), Math.min(r.h, 200)]];
+            let found = null;
+            // 1) below the usual spot at any size (keeps the upper half of the page — the letter text — clear)
+            for (const [w, h] of sizes) { found = found || tryFit(w, h, r.y, true); }
+            // 2) only if nothing fits below, look upward
+            for (const [w, h] of sizes) { found = found || tryFit(w, h, r.y, false); }
+            if (found) Object.assign(r, found);
+          }
+          shown[key] = true;
+        });
+      }
+
+      // Each box appears only when the routing reaches that person:
+      // clerk first → deputy (stage 2) → director (stage 3) → staff list (after director signs)
+      function getVisibleEndorseBoxes(doc, hasDep) {
+        const rf = ensureRoutingFlow(doc);
+        const st = doc.isArchived ? 6 : (Number(rf.currentStage) || 1);
+        const showAll = Boolean(doc.showAllEndorseBoxes);
+        const out = ['tier1'];
+        if (hasDep && (showAll || st >= 2)) out.push('tier2');
+        if (showAll || st >= 3) out.push('tier3');
+        if (showAll || st >= 4) out.push('staff');
+        return out;
+      }
+
       function getDefaultStampRect(placement) {
         if (placement === 'page1') return { x: 44, y: 545, w: 706, h: 544 };
         if (placement === 'sheet') return { x: 44, y: 114, w: 706, h: 975 };
@@ -4519,12 +4614,12 @@
           });
         }
 
-        // 2. Draw Draggable & Resizable Endorsement Stamp Box at rect { x, y, w, h }
-        const rect = getDocStampRect(doc, placement);
-        const bx = rect.x;
-        const by = rect.y;
-        const bw = rect.w;
-        const bh = rect.h;
+        // 2. Draw SEPARATE endorsement boxes per tier (clerk → deputy → director → staff),
+        //    each appears in routing order and can be dragged/resized anywhere on the page
+        const hasDep = eData.hasDeputy;
+        const tierRects = getDocTierRects(doc, placement);
+        const visibleBoxes = getVisibleEndorseBoxes(doc, hasDep);
+        placeNewlyVisibleBoxes(doc, placement, visibleBoxes, tierRects);
 
         // Independent Font Size, Font Family, Font Weight & Ink Color from Toolbar
         const baseFs = Math.max(8, Math.min(26, parseFloat(endorseTypography.fontSize) || 12.5));
@@ -4533,281 +4628,153 @@
         const fontStack = `"${endorseTypography.fontFamily || 'Sarabun'}", "Sarabun", sans-serif`;
         const bodyWeight = String(endorseTypography.fontWeight || '400');
         const sigWeight = Number(bodyWeight) >= 600 ? '700' : '600';
-
         const inkBlue = endorseTypography.inkColor || '#0b3578';
         const borderBlue = hexToRgba(inkBlue, 0.52);
-        const headerTint = hexToRgba(inkBlue, 0.08);
-
-        ctx.save();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-        ctx.fillRect(bx, by, bw, bh);
-
-        // Clip inside stamp box so resized content never overflows
-        ctx.beginPath();
-        ctx.rect(bx, by, bw, bh);
-        ctx.clip();
-
-        const hdrH = Math.max(20, Math.round(28 * sc));
-        ctx.fillStyle = headerTint;
-        ctx.fillRect(bx, by, bw, hdrH);
-
-        const rfHeader = ensureRoutingFlow(doc);
-        const regSuffix = rfHeader.archiveRegNo ? ` • รับที่ ${rfHeader.archiveRegNo}` : (doc.isArchived ? ' • เก็บเข้าระบบแล้ว' : '');
-
-        ctx.fillStyle = inkBlue;
-        ctx.font = `700 ${sf(12.8)}px ${fontStack}`;
-        ctx.textAlign = 'left';
-        ctx.fillText(`ตราเกษียนหนังสือราชการ • ${doc.docNo}${regSuffix}`, bx + 10, by + hdrH * 0.68);
-        if (bw >= 360) {
-          ctx.textAlign = 'right';
-          ctx.fillText(`วันที่: ${eData.endorseDate}`, bx + bw - 10, by + hdrH * 0.68);
-        }
-
-        const innerTop = by + hdrH;
-        const innerH = Math.max(100, bh - hdrH);
-        const hasDep = eData.hasDeputy;
-        const isNarrow = bw < 390;
 
         const lh = Math.max(11, sf(18));
         const padIn = 10;
         const circR = Math.max(7.5, sf(9.5));
-
         const sigAnchors = {};
         const sigMap = (schoolPersonnel && schoolPersonnel.signatures) || {};
         const scaleMap = (schoolPersonnel && schoolPersonnel.sigScales) || {};
+        const rfHeader = ensureRoutingFlow(doc);
 
-        function drawTierCell(tierKey, cellX, cellY, cellW, cellH, numChar, titleStr, bodyStr, signedLbl, signerName, posStr, underlineKeys) {
+        function drawTierBox(tierKey, r, numChar, titleStr, bodyStr, signedLbl, signerName, posStr, underlineKeys, noteStr) {
           ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.fillRect(r.x, r.y, r.w, r.h);
           ctx.beginPath();
-          ctx.rect(cellX, cellY, cellW, cellH);
+          ctx.rect(r.x, r.y, r.w, r.h);
           ctx.clip();
 
-          drawCircledNumOnCanvas(ctx, numChar, cellX + padIn + circR, cellY + padIn + circR * 0.85, circR, inkBlue, fontStack);
+          drawCircledNumOnCanvas(ctx, numChar, r.x + padIn + circR, r.y + padIn + circR * 0.85, circR, inkBlue, fontStack);
           ctx.fillStyle = inkBlue;
           ctx.textAlign = 'left';
           ctx.font = `700 ${sf(12.8)}px ${fontStack}`;
-          ctx.fillText(titleStr, cellX + padIn + circR * 2 + 6, cellY + padIn + circR * 1.2);
+          ctx.fillText(titleStr, r.x + padIn + circR * 2 + 6, r.y + padIn + circR * 1.2);
+
+          let curY = r.y + padIn + circR * 2 + sf(11);
+          if (noteStr) {
+            ctx.font = `${bodyWeight} ${sf(10.8)}px ${fontStack}`;
+            ctx.fillText(noteStr, r.x + padIn, curY);
+            curY += lh;
+          }
 
           const signZoneH = Math.max(38, sf(50));
-          const textStartY = cellY + padIn + circR * 2 + sf(11);
-          const availTextH = Math.max(0, cellH - (textStartY - cellY) - signZoneH);
+          const availTextH = Math.max(0, r.y + r.h - curY - signZoneH);
           const maxLines = Math.max(1, Math.floor(availTextH / lh));
-
           ctx.font = `${bodyWeight} ${sf(12.5)}px ${fontStack}`;
-          const lines = wrapThaiCanvasLines(ctx, bodyStr, Math.max(60, cellW - padIn * 2)).slice(0, maxLines);
-          let curY = textStartY;
-          lines.forEach(ln => {
-            ctx.fillText(ln, cellX + padIn, curY);
+          const lines = wrapThaiCanvasLines(ctx, bodyStr, Math.max(60, r.w - padIn * 2));
+          const shown = lines.slice(0, maxLines);
+          shown.forEach((ln, idx) => {
+            let txt = ln;
+            if (idx === shown.length - 1 && lines.length > shown.length) txt = ln.replace(/\s*\S{0,3}$/, '') + ' …';
+            ctx.fillText(txt, r.x + padIn, curY);
             if (underlineKeys && underlineKeys.some(k => k && ln.indexOf(k) !== -1)) {
-              const uw = Math.min(ctx.measureText(ln).width, cellW - padIn * 2);
+              const uw = Math.min(ctx.measureText(txt).width, r.w - padIn * 2);
               ctx.strokeStyle = inkBlue;
               ctx.lineWidth = 1;
               ctx.beginPath();
-              ctx.moveTo(cellX + padIn, curY + 2.5);
-              ctx.lineTo(cellX + padIn + uw, curY + 2.5);
+              ctx.moveTo(r.x + padIn, curY + 2.5);
+              ctx.lineTo(r.x + padIn + uw, curY + 2.5);
               ctx.stroke();
             }
             curY += lh;
           });
 
-          const signBaseY = cellY + cellH - 6;
-          const centerX = cellX + cellW / 2;
+          const signBaseY = r.y + r.h - 6;
+          const centerX = r.x + r.w / 2;
           const hasDigitalSig = Boolean(sigMap[tierKey]);
           sigAnchors[tierKey] = { cx: centerX, bottomY: signBaseY - sf(22) };
-
           ctx.textAlign = 'center';
           ctx.font = `${sigWeight} ${sf(12)}px ${fontStack}`;
-          if (hasDigitalSig) {
-            ctx.fillText('(ลงชื่อ)                                      ', centerX, signBaseY - sf(27));
-          } else {
-            ctx.fillText(`(ลงชื่อ) ${signedLbl}`, centerX, signBaseY - sf(27));
-          }
+          ctx.fillText(hasDigitalSig ? '(ลงชื่อ)                                      ' : `(ลงชื่อ) ${signedLbl}`, centerX, signBaseY - sf(27));
           ctx.font = `${bodyWeight} ${sf(11.4)}px ${fontStack}`;
           ctx.fillText(`(${signerName}) ${posStr}`, centerX, signBaseY - sf(13.5));
           ctx.fillText(eData.endorseDate, centerX, signBaseY);
+          ctx.restore();
 
+          ctx.save();
+          ctx.strokeStyle = borderBlue;
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
           ctx.restore();
         }
 
-        let dirTop = innerTop;
-        let dirH = Math.round(innerH * 0.30);
-        let staffTop = innerTop;
-
-        if (hasDep && !isNarrow) {
-          const row1H = Math.round(innerH * 0.42);
-          dirH = Math.round(innerH * 0.30);
-          const colW = Math.floor(bw / 2);
-
-          ctx.strokeStyle = borderBlue;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(bx, innerTop);
-          ctx.lineTo(bx + bw, innerTop);
-          ctx.moveTo(bx, innerTop + row1H);
-          ctx.lineTo(bx + bw, innerTop + row1H);
-          ctx.moveTo(bx + colW, innerTop);
-          ctx.lineTo(bx + colW, innerTop + row1H);
-          ctx.stroke();
-
-          const t1Body = eData.tier1FullPlain;
-          drawTierCell('tier1', bx, innerTop, colW, row1H, '๑', 'สรุปประเด็น (เจ้าหน้าที่ธุรการ)', t1Body, eData.tier1SignedLabel, eData.tier1Signer, eData.tier1Pos, [doc.mainDueDate, 'ข้อ 213']);
-          drawTierCell('tier2', bx + colW, innerTop, bw - colW, row1H, '๒', 'ความเห็นรองผู้อำนวยการ', eData.tier2Plain, eData.tier2SignedLabel, eData.tier2Signer, eData.tier2Pos, [doc.mainDueDate]);
-
-          dirTop = innerTop + row1H;
-        } else if (hasDep && isNarrow) {
-          const t1H = Math.round(innerH * 0.28);
-          const t2H = Math.round(innerH * 0.25);
-          dirH = Math.round(innerH * 0.26);
-
-          ctx.strokeStyle = borderBlue;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(bx, innerTop);
-          ctx.lineTo(bx + bw, innerTop);
-          ctx.moveTo(bx, innerTop + t1H);
-          ctx.lineTo(bx + bw, innerTop + t1H);
-          ctx.moveTo(bx, innerTop + t1H + t2H);
-          ctx.lineTo(bx + bw, innerTop + t1H + t2H);
-          ctx.stroke();
-
-          const t1Body = eData.tier1FullPlain;
-          drawTierCell('tier1', bx, innerTop, bw, t1H, '๑', 'สรุปประเด็น (ธุรการ)', t1Body, eData.tier1SignedLabel, eData.tier1Signer, eData.tier1Pos, [doc.mainDueDate, 'ข้อ 213']);
-          drawTierCell('tier2', bx, innerTop + t1H, bw, t2H, '๒', 'ความเห็นรองผู้อำนวยการ', eData.tier2Plain, eData.tier2SignedLabel, eData.tier2Signer, eData.tier2Pos, []);
-
-          dirTop = innerTop + t1H + t2H;
-        } else {
-          const row1H = Math.round(innerH * 0.41);
-          dirH = Math.round(innerH * 0.31);
-
-          ctx.strokeStyle = borderBlue;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(bx, innerTop);
-          ctx.lineTo(bx + bw, innerTop);
-          ctx.moveTo(bx, innerTop + row1H);
-          ctx.lineTo(bx + bw, innerTop + row1H);
-          ctx.stroke();
-
-          const t1Body = eData.tier1FullPlain;
-          drawTierCell('tier1', bx, innerTop, bw, row1H, '๑', 'สรุปประเด็น (เจ้าหน้าที่ธุรการ)', t1Body, eData.tier1SignedLabel, eData.tier1Signer, eData.tier1Pos, [doc.mainDueDate, 'ข้อ 213']);
-
-          dirTop = innerTop + row1H;
-        }
-
-        // Draw Director Command Row
-        staffTop = dirTop + dirH;
-        ctx.strokeStyle = borderBlue;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(bx, staffTop);
-        ctx.lineTo(bx + bw, staffTop);
-        ctx.stroke();
-
-        const dirNumChar = hasDep ? '๓' : '๒';
-        if (bw >= 440) {
+        function drawStaffBox(r) {
           ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.fillRect(r.x, r.y, r.w, r.h);
           ctx.beginPath();
-          ctx.rect(bx, dirTop, bw, dirH);
+          ctx.rect(r.x, r.y, r.w, r.h);
           ctx.clip();
-
-          drawCircledNumOnCanvas(ctx, dirNumChar, bx + padIn + circR, dirTop + padIn + circR * 0.85, circR, inkBlue, fontStack);
           ctx.textAlign = 'left';
           ctx.fillStyle = inkBlue;
-          ctx.font = `700 ${sf(13.2)}px ${fontStack}`;
-          ctx.fillText('คำสั่งการของผู้อำนวยการโรงเรียน', bx + padIn + circR * 2 + 6, dirTop + padIn + circR * 1.2);
-
-          const sigColW = Math.min(Math.round(bw * 0.38), Math.max(150, Math.round(190 * sc)));
-          const cmdStartY = dirTop + padIn + circR * 2 + sf(12);
-          const maxCmdLines = Math.max(1, Math.floor((dirH - (cmdStartY - dirTop) - 8) / lh));
-          ctx.font = `${bodyWeight} ${sf(12.6)}px ${fontStack}`;
-          const t3Lines = wrapThaiCanvasLines(ctx, eData.tier3Plain, Math.max(100, bw - sigColW - padIn * 2)).slice(0, maxCmdLines);
-          let ty3 = cmdStartY;
-          t3Lines.forEach((ln, idx) => {
-            ctx.fillText(ln, bx + padIn, ty3);
-            if (idx === 1) {
-              const uw = Math.min(ctx.measureText(ln).width, sf(200));
-              ctx.strokeStyle = inkBlue;
-              ctx.beginPath();
-              ctx.moveTo(bx + padIn, ty3 + 2.5);
-              ctx.lineTo(bx + padIn + uw, ty3 + 2.5);
-              ctx.stroke();
-            }
-            ty3 += lh;
-          });
-
-          const dirSignX = bx + bw - sigColW / 2 - padIn * 0.5;
-          const dBaseY = dirTop + dirH - 7;
-          const hasDirSig = Boolean(sigMap.tier3);
-          sigAnchors.tier3 = { cx: dirSignX, bottomY: dBaseY - sf(36) };
-
-          ctx.textAlign = 'center';
-          ctx.font = `${sigWeight} ${sf(12)}px ${fontStack}`;
-          if (hasDirSig) {
-            ctx.fillText('(ลงชื่อ)                                      ', dirSignX, dBaseY - sf(42));
+          ctx.font = `700 ${sf(12.2)}px ${fontStack}`;
+          ctx.fillText('ผู้รับผิดชอบดำเนินการและลงชื่อรับทราบหนังสือ:', r.x + padIn, r.y + sf(18));
+          const staffArr = doc.assignedStaff || [];
+          ctx.font = `${bodyWeight} ${sf(11.8)}px ${fontStack}`;
+          if (staffArr.length === 0) {
+            ctx.fillStyle = '#64748b';
+            const emptyLines = wrapThaiCanvasLines(ctx, `• มอบฝ่ายหลัก: ${doc.ownerDept} (เพิ่มผู้ดำเนินการหลายคนได้ในส่วนที่ 2)`, Math.max(100, r.w - padIn * 2));
+            if (emptyLines[0]) ctx.fillText(emptyLines[0], r.x + padIn, r.y + sf(37));
           } else {
-            ctx.fillText(`(ลงชื่อ) ${eData.tier3SignedLabel}`, dirSignX, dBaseY - sf(42));
-          }
-          ctx.font = `${bodyWeight} ${sf(11.4)}px ${fontStack}`;
-          ctx.fillText(`(${eData.tier3Signer})`, dirSignX, dBaseY - sf(27));
-          ctx.fillText(eData.tier3Pos, dirSignX, dBaseY - sf(13.5));
-          ctx.fillText(eData.endorseDate, dirSignX, dBaseY);
-          ctx.restore();
-        } else {
-          drawTierCell('tier3', bx, dirTop, bw, dirH, dirNumChar, 'คำสั่งการผู้อำนวยการ', eData.tier3Plain, eData.tier3SignedLabel, eData.tier3Signer, eData.tier3Pos, []);
-        }
-
-        // Draw Multi-Person Staff Acknowledgement Table at bottom of Stamp
-        const staffH = Math.max(24, by + bh - staffTop);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(bx, staffTop, bw, staffH);
-        ctx.clip();
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = inkBlue;
-        ctx.font = `700 ${sf(12.2)}px ${fontStack}`;
-        ctx.fillText('ผู้รับผิดชอบดำเนินการและลงชื่อรับทราบหนังสือ:', bx + padIn, staffTop + sf(17));
-
-        const staffArr = doc.assignedStaff || [];
-        ctx.font = `${bodyWeight} ${sf(11.8)}px ${fontStack}`;
-        if (staffArr.length === 0) {
-          ctx.fillStyle = '#64748b';
-          const emptyLines = wrapThaiCanvasLines(ctx, `• มอบฝ่ายหลัก: ${doc.ownerDept} (เพิ่มผู้ดำเนินการหลายคนได้ในส่วนที่ 2)`, Math.max(100, bw - padIn * 2));
-          if (emptyLines[0]) ctx.fillText(emptyLines[0], bx + padIn, staffTop + sf(36));
-        } else {
-          let sy = staffTop + sf(36);
-          const rowStep = Math.max(13, sf(18.5));
-          const maxStaffRows = Math.max(1, Math.floor((staffH - sf(26)) / rowStep));
-          staffArr.slice(0, maxStaffRows).forEach((st, idx) => {
-            const statusTxt = st.acknowledged
-              ? `[รับทราบแล้ว ${st.ackTime || ''}]`
-              : (st.notified ? '[แจ้งแล้ว-รอรับทราบ]' : '[รอส่งแจ้ง]');
-            ctx.fillStyle = st.acknowledged ? '#065f46' : inkBlue;
-            const maxChars = Math.max(18, Math.floor((bw - sf(130)) / sf(6.5)));
-            const lineLeft = `${idx + 1}. ${st.name}${st.position ? ' (' + st.position + ')' : ''} — ${st.duty}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(lineLeft.slice(0, maxChars), bx + padIn, sy);
-            if (bw >= 300) {
-              ctx.textAlign = 'right';
-              ctx.font = `700 ${sf(11.2)}px ${fontStack}`;
-              ctx.fillText(statusTxt, bx + bw - padIn, sy);
+            let sy = r.y + sf(37);
+            const rowStep = Math.max(13, sf(18.5));
+            const maxRows = Math.max(1, Math.floor((r.h - sf(26)) / rowStep));
+            staffArr.slice(0, maxRows).forEach((st, idx) => {
+              const statusTxt = st.acknowledged
+                ? `[รับทราบแล้ว ${st.ackTime || ''}]`
+                : (st.notified ? '[แจ้งแล้ว-รอรับทราบ]' : '[รอส่งแจ้ง]');
+              ctx.fillStyle = st.acknowledged ? '#065f46' : inkBlue;
+              ctx.textAlign = 'left';
               ctx.font = `${bodyWeight} ${sf(11.8)}px ${fontStack}`;
-            }
-            sy += rowStep;
-          });
+              const statusW = r.w >= 300 ? sf(130) : 0;
+              let lineLeft = `${idx + 1}. ${st.name}${st.position ? ' (' + st.position + ')' : ''} — ${st.duty}`;
+              while (lineLeft.length > 4 && ctx.measureText(lineLeft).width > r.w - padIn * 2 - statusW) {
+                lineLeft = lineLeft.slice(0, -2);
+              }
+              ctx.fillText(lineLeft, r.x + padIn, sy);
+              if (statusW) {
+                ctx.textAlign = 'right';
+                ctx.font = `700 ${sf(11.2)}px ${fontStack}`;
+                ctx.fillText(statusTxt, r.x + r.w - padIn, sy);
+              }
+              sy += rowStep;
+            });
+          }
+          ctx.restore();
+          ctx.save();
+          ctx.strokeStyle = borderBlue;
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
+          ctx.restore();
         }
-        ctx.restore();
 
-        // Outer Official Stamp Border
-        ctx.strokeStyle = borderBlue;
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(bx, by, bw, bh);
-        ctx.restore();
+        const regNote = rfHeader.archiveRegNo
+          ? `เกษียนหนังสือที่ ${doc.docNo} • ทะเบียนรับ ${rfHeader.archiveRegNo}`
+          : `เกษียนหนังสือที่ ${doc.docNo}`;
+
+        activeCanvasBoxes = [];
+        visibleBoxes.forEach(key => {
+          const r = tierRects[key];
+          if (!r) return;
+          if (key === 'tier1') {
+            drawTierBox('tier1', r, '๑', 'สรุปประเด็น (เจ้าหน้าที่ธุรการ)', eData.tier1FullPlain, eData.tier1SignedLabel, eData.tier1Signer, eData.tier1Pos, [doc.mainDueDate, 'ข้อ 213'], regNote);
+          } else if (key === 'tier2') {
+            drawTierBox('tier2', r, '๒', 'ความเห็นรองผู้อำนวยการ', eData.tier2Plain, eData.tier2SignedLabel, eData.tier2Signer, eData.tier2Pos, [doc.mainDueDate], '');
+          } else if (key === 'tier3') {
+            drawTierBox('tier3', r, hasDep ? '๓' : '๒', 'คำสั่งการของผู้อำนวยการโรงเรียน', eData.tier3Plain, eData.tier3SignedLabel, eData.tier3Signer, eData.tier3Pos, [], '');
+          } else if (key === 'staff') {
+            drawStaffBox(r);
+          }
+          activeCanvasBoxes.push({ key, rect: r });
+        });
 
         // 2.5 Draw Attached Digital Signatures (Independently Draggable & Resizable!)
         activeCanvasSigRects = [];
         doc.sigTransforms = doc.sigTransforms || {};
-        const visibleTiers = hasDep ? ['tier1', 'tier2', 'tier3'] : ['tier1', 'tier3'];
+        const visibleTiers = visibleBoxes.filter(k => k !== 'staff');
         visibleTiers.forEach(tKey => {
           const sigSrc = sigMap[tKey];
           const anchor = sigAnchors[tKey];
@@ -4858,25 +4825,38 @@
           }
         });
 
-        // 3. Draw Interactive Drag/Resize Overlay Handles (ONLY on screen, omitted on saved/stamped file)
+        // 3. Draw Interactive Drag/Resize Overlay Handles for EVERY visible box (screen only)
         if (showUIHandles) {
-          ctx.save();
-          ctx.strokeStyle = '#1d63dc';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 4]);
-          ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
-          ctx.setLineDash([]);
-
-          const handles = getHandlePositions(rect);
-          const hs = 9;
-          handles.forEach(hd => {
+          const boxLabels = { tier1: '๑ ธุรการ', tier2: '๒ รอง ผอ.', tier3: (hasDep ? '๓' : '๒') + ' ผอ.', staff: 'ผู้รับทราบ' };
+          activeCanvasBoxes.forEach(b => {
+            const r = b.rect;
+            const isSel = selectedEndorseBoxKey === b.key;
+            ctx.save();
+            ctx.strokeStyle = isSel ? '#1d63dc' : 'rgba(29, 99, 220, 0.55)';
+            ctx.lineWidth = isSel ? 2 : 1.3;
+            ctx.setLineDash([5, 4]);
+            ctx.strokeRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2);
+            ctx.setLineDash([]);
+            // Small tag naming the box (outside the box so it never covers text)
+            ctx.font = '700 11px "IBM Plex Sans Thai", sans-serif';
+            const tag = boxLabels[b.key] || '';
+            const tw = ctx.measureText(tag).width + 10;
+            const ty = r.y - 15 < 2 ? r.y + r.h + 1 : r.y - 15;
+            ctx.fillStyle = isSel ? '#1d63dc' : 'rgba(29, 99, 220, 0.75)';
+            ctx.fillRect(r.x - 1, ty, tw, 14);
             ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#1d63dc';
-            ctx.lineWidth = 2;
-            ctx.fillRect(hd.cx - hs / 2, hd.cy - hs / 2, hs, hs);
-            ctx.strokeRect(hd.cx - hs / 2, hd.cy - hs / 2, hs, hs);
+            ctx.textAlign = 'left';
+            ctx.fillText(tag, r.x + 4, ty + 11);
+            const hs = isSel ? 9 : 7;
+            getHandlePositions(r).forEach(hd => {
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#1d63dc';
+              ctx.lineWidth = 2;
+              ctx.fillRect(hd.cx - hs / 2, hd.cy - hs / 2, hs, hs);
+              ctx.strokeRect(hd.cx - hs / 2, hd.cy - hs / 2, hs, hs);
+            });
+            ctx.restore();
           });
-          ctx.restore();
         }
       }
 
@@ -5153,6 +5133,8 @@
 
         const hasDep = Boolean(schoolPersonnel.hasDeputy);
         if (chkHasDeputyInline) chkHasDeputyInline.checked = hasDep;
+        const chkAllBoxes = document.getElementById('chkShowAllEndorseBoxes');
+        if (chkAllBoxes) chkAllBoxes.checked = Boolean(doc.showAllEndorseBoxes);
         if (tier2FieldsWrap) tier2FieldsWrap.style.display = hasDep ? 'block' : 'none';
         if (tier2DisabledNote) tier2DisabledNote.style.display = hasDep ? 'none' : 'block';
         if (tier3CircleBadge) tier3CircleBadge.textContent = hasDep ? '3' : '2';
@@ -6921,15 +6903,26 @@
         btnResetStampRect.addEventListener('click', function () {
           const doc = getActiveDoc();
           const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
-          doc.stampRects = doc.stampRects || {};
-          doc.stampRects[placement] = Object.assign({}, getDefaultStampRect(placement));
+          doc.tierRects = doc.tierRects || {};
+          doc.tierRects[placement] = JSON.parse(JSON.stringify(getDefaultTierRects(placement)));
+          if (doc.tierShown) delete doc.tierShown[placement];
+          selectedEndorseBoxKey = '';
+          renderStep5(doc);
+        });
+      }
+
+      const chkShowAllEndorseBoxes = document.getElementById('chkShowAllEndorseBoxes');
+      if (chkShowAllEndorseBoxes) {
+        chkShowAllEndorseBoxes.addEventListener('change', function () {
+          const doc = getActiveDoc();
+          doc.showAllEndorseBoxes = this.checked;
           renderStep5(doc);
         });
       }
 
       if (stampedDocCanvas) {
-        const MIN_BOX_W = 240;
-        const MIN_BOX_H = 175;
+        const MIN_BOX_W = 150;
+        const MIN_BOX_H = 95;
         const PAGE_W = 794;
         const PAGE_H = 1123;
 
@@ -6943,8 +6936,8 @@
           };
         }
 
-        function hitTestStampRect(pt, rect) {
-          // 1. Check Digital Signatures first (resize corner handle, then move body)
+        function hitTestCanvas(pt) {
+          // 1. Digital signatures first (resize corner, then move)
           for (let s = activeCanvasSigRects.length - 1; s >= 0; s--) {
             const sr = activeCanvasSigRects[s];
             const hx = sr.x + sr.w;
@@ -6956,18 +6949,24 @@
               return { mode: 'sig-move', tierKey: sr.tierKey, sigRect: sr, cursor: 'move' };
             }
           }
-
-          // 2. Check 8 Resize Handles of Endorsement Box
-          const handles = getHandlePositions(rect);
-          const hitRadius = 12;
-          for (let i = 0; i < handles.length; i++) {
-            const hd = handles[i];
-            if (Math.abs(pt.x - hd.cx) <= hitRadius && Math.abs(pt.y - hd.cy) <= hitRadius) {
-              return { mode: hd.key, cursor: hd.cursor };
+          // 2. Endorsement boxes — topmost (last drawn) first: resize handles, then body
+          const hitRadius = 11;
+          for (let i = activeCanvasBoxes.length - 1; i >= 0; i--) {
+            const b = activeCanvasBoxes[i];
+            const handles = getHandlePositions(b.rect);
+            for (let h = 0; h < handles.length; h++) {
+              const hd = handles[h];
+              if (Math.abs(pt.x - hd.cx) <= hitRadius && Math.abs(pt.y - hd.cy) <= hitRadius) {
+                return { mode: hd.key, boxKey: b.key, rect: b.rect, cursor: hd.cursor };
+              }
             }
           }
-          if (pt.x >= rect.x && pt.x <= rect.x + rect.w && pt.y >= rect.y && pt.y <= rect.y + rect.h) {
-            return { mode: 'move', cursor: 'move' };
+          for (let i = activeCanvasBoxes.length - 1; i >= 0; i--) {
+            const b = activeCanvasBoxes[i];
+            const r = b.rect;
+            if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+              return { mode: 'move', boxKey: b.key, rect: r, cursor: 'move' };
+            }
           }
           return null;
         }
@@ -6975,11 +6974,15 @@
         stampedDocCanvas.addEventListener('pointerdown', function (e) {
           if (e.button !== undefined && e.button !== 0) return;
           const doc = getActiveDoc();
-          const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
-          const rect = getDocStampRect(doc, placement);
           const pt = toCanvasCoords(e);
-          const hit = hitTestStampRect(pt, rect);
-          if (!hit) return;
+          const hit = hitTestCanvas(pt);
+          if (!hit) {
+            if (selectedEndorseBoxKey) {
+              selectedEndorseBoxKey = '';
+              if (latestEndorseDataCache) drawStampedCanvasSync(doc, latestEndorseDataCache, true);
+            }
+            return;
+          }
 
           e.preventDefault();
           try { stampedDocCanvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -6996,26 +6999,29 @@
               aspect: hit.sigRect.aspect || 2.5
             };
           }
+          if (hit.boxKey) selectedEndorseBoxKey = hit.boxKey;
 
+          const r = hit.rect || { x: 0, y: 0, w: 0, h: 0 };
           dragResizeState = {
             pointerId: e.pointerId,
             mode: hit.mode,
             tierKey: hit.tierKey || null,
+            boxKey: hit.boxKey || null,
+            targetRect: hit.rect || null,
             origSigTr: origSigTr,
             startPt: pt,
-            origRect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h }
+            origRect: { x: r.x, y: r.y, w: r.w, h: r.h }
           };
           stampedDocCanvas.style.cursor = hit.cursor;
+          if (latestEndorseDataCache) drawStampedCanvasSync(doc, latestEndorseDataCache, true);
         });
 
         stampedDocCanvas.addEventListener('pointermove', function (e) {
           const doc = getActiveDoc();
-          const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
-          const rect = getDocStampRect(doc, placement);
           const pt = toCanvasCoords(e);
 
           if (!dragResizeState) {
-            const hoverHit = hitTestStampRect(pt, rect);
+            const hoverHit = hitTestCanvas(pt);
             stampedDocCanvas.style.cursor = hoverHit ? hoverHit.cursor : 'default';
             return;
           }
@@ -7025,6 +7031,7 @@
           const dy = pt.y - dragResizeState.startPt.y;
           const orig = dragResizeState.origRect;
           const mode = dragResizeState.mode;
+          const rect = dragResizeState.targetRect;
 
           if (mode === 'sig-move' && dragResizeState.tierKey && dragResizeState.origSigTr) {
             const tKey = dragResizeState.tierKey;
@@ -7043,10 +7050,10 @@
               customW: newW,
               customH: newH
             });
-          } else if (mode === 'move') {
+          } else if (rect && mode === 'move') {
             rect.x = Math.max(4, Math.min(PAGE_W - orig.w - 4, Math.round(orig.x + dx)));
             rect.y = Math.max(4, Math.min(PAGE_H - orig.h - 4, Math.round(orig.y + dy)));
-          } else {
+          } else if (rect) {
             let left = orig.x;
             let top = orig.y;
             let right = orig.x + orig.w;
