@@ -10591,7 +10591,11 @@
           muApi('markRead', { docId: next.id }).then(n => { MU.unread = n; muUpdateHeader(); }).catch(() => {});
         } catch (err) {
           doc._loading = false;
-          showToast('โหลดหนังสือไม่สำเร็จ: ' + err.message);
+          doc._loadFailed = true;
+          showToast('โหลดหนังสือไม่สำเร็จ: ' + err.message + ' — กำลังลองใหม่');
+          if (activeDocId === doc.id) muRenderAllOrig();
+          doc._retries = (doc._retries || 0) + 1;
+          if (doc._retries <= 5) setTimeout(() => { if (getActiveDoc() === doc && doc._lite) muEnsureFull(doc); }, 4000 * doc._retries);
         }
       }
 
@@ -10772,7 +10776,7 @@
         [1, 2, 3].forEach(n => {
           const box = document.getElementById('tier' + n + 'ConfigBox');
           if (!box) return;
-          const editable = doc._sample || (s && myTier === n && muOwnsStage(doc));
+          const editable = doc._sample || (s && !doc._lite && myTier === n && muOwnsStage(doc));
           box.classList.toggle('mu-locked', !editable);
           box.querySelectorAll('input, textarea, select, button').forEach(el => {
             if (el.id === 'chkHasDeputyInline') { el.disabled = !me.isAdmin; return; }
@@ -10871,6 +10875,7 @@
         const s = doc._srv, me = MU.user;
         if (doc._sample) return '';
         if (!s) return 'หนังสือยังไม่ได้บันทึกขึ้นระบบกลาง กรุณารอสักครู่';
+        if (doc._lite) return 'กำลังโหลดหนังสือต้นฉบับจากระบบกลาง กรุณารอสักครู่';
         const need = {
           'complete-1': ['clerk', ['clerk']], 'return-to-1': ['deputy', ['deputy']], 'complete-2': ['deputy', ['deputy']],
           'return-from-3': ['director', ['director']], 'complete-3': ['director', ['director']],
@@ -11695,9 +11700,29 @@
       // วาดหน้าอื่นใหม่ทุกครั้งที่หน้าเกษียนถูกวาด (ตรายางเลือก/แก้ไขแล้วเห็นตรงกัน)
       const muOrigDrawStamped = drawStampedCanvasSync;
       drawStampedCanvasSync = function (doc, eData, showUI) {
+        // ยังโหลดหนังสือฉบับเต็มไม่เสร็จ: ห้ามแสดงหน้าจำลองจากข้อความ ให้รอหนังสือต้นฉบับที่ลงรับไว้
+        if (MU.user && doc && doc._lite && !doc._sample && stampedDocCanvas) {
+          muDrawLoadingPage(doc);
+          return;
+        }
         muOrigDrawStamped(doc, eData, showUI);
         if (showUI && MU.user) muDrawOtherPages(doc);
       };
+
+      function muDrawLoadingPage(doc) {
+        const c = stampedDocCanvas, ctx = c.getContext('2d');
+        if (c.width !== 794) c.width = 794;
+        if (c.height !== 1123) c.height = 1123;
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 794, 1123);
+        ctx.strokeStyle = '#cbd5e1'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeRect(30, 30, 734, 1063); ctx.setLineDash([]);
+        ctx.fillStyle = '#1e3a8a'; ctx.textAlign = 'center';
+        ctx.font = '700 22px "Sarabun", sans-serif';
+        ctx.fillText(doc._loadFailed ? 'โหลดหนังสือต้นฉบับไม่สำเร็จ' : 'กำลังโหลดหนังสือต้นฉบับจากระบบกลาง...', 397, 500);
+        ctx.font = '400 16px "Sarabun", sans-serif'; ctx.fillStyle = '#475569';
+        ctx.fillText(doc._loadFailed ? 'ระบบจะลองโหลดใหม่อัตโนมัติ — หรือกด Ctrl+F5 เพื่อโหลดหน้าใหม่' : 'หนังสือที่ลงรับไว้ (ไฟล์ที่อัปโหลดครั้งแรก) จะแสดงที่นี่ พร้อมคำเกษียนของธุรการและรองผู้อำนวยการ', 397, 536);
+        ctx.fillText('ระหว่างนี้ยังเกษียน/ส่งต่อไม่ได้ เพื่อไม่ให้ประทับลงบนหน้าที่ไม่ใช่ฉบับจริง', 397, 562);
+        ctx.textAlign = 'left';
+      }
 
       async function muRenderAllPages(doc) {
         const canvas = document.getElementById('stampedDocCanvas');
@@ -12129,7 +12154,7 @@
           if (!routingActionPanelEl.querySelector('.mu-readonly-note')) {
             const n = document.createElement('div');
             n.className = 'mu-readonly-note';
-            n.textContent = '🔒 ' + why + ' — ท่านดูความคืบหน้าได้อย่างเดียว';
+            n.textContent = doc._lite ? '⏳ ' + why : '🔒 ' + why + ' — ท่านดูความคืบหน้าได้อย่างเดียว';
             routingActionPanelEl.appendChild(n);
           }
         }
