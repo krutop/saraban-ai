@@ -1578,6 +1578,13 @@
     .ks-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-secondary); }
     .ks-field .input-field { width: 100%; min-width: 0; padding: 5px 8px; font-size: 13px; }
     .ks-hint { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+    .ks-rows-head { margin: 6px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-secondary); }
+    .ks-rows { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .ks-row { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border: 1px solid #c7d2fe; background: #eef2ff; color: #1e3a8a; border-radius: 999px; font-size: 12px; max-width: 260px; }
+    .ks-row-off { background: #f3f4f6; border-style: dashed; border-color: #d1d5db; color: #9ca3af; text-decoration: line-through; }
+    .ks-row-btn { border: 0; background: #fff; color: #dc2626; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 1; flex: none; }
+    .ks-row-off .ks-row-btn { color: #2563eb; text-decoration: none; }
+    .ks-row-btn:hover { background: #fee2e2; }
 
     .stamp-action-bar {
       margin: 0 var(--space-3) var(--space-3);
@@ -5227,19 +5234,24 @@
         return doc.krubStamps[placement];
       }
 
-      function ksMetrics(def, scale) {
+      function ksVisibleLines(def, inst) {
+        const hid = (inst && inst.hidden) || {};
+        return def.lines.map((line, i) => ({ line, i })).filter(o => !hid[o.i]);
+      }
+
+      function ksMetrics(def, scale, inst) {
         const s = scale || 1;
         const fontPx = def.pt * KS_PX_PER_PT * KS_FONT_SCALE * s;
         const lineH = fontPx * KS_LINE;
         const w = def.wcm * KS_PX_PER_CM * s;
-        const h = def.lines.length * lineH + KS_PAD_Y * 2 * s;
+        const h = Math.max(1, ksVisibleLines(def, inst).length) * lineH + KS_PAD_Y * 2 * s;
         return { fontPx, lineH, w, h, padX: KS_PAD_X * s, padY: KS_PAD_Y * s };
       }
 
       function ksRect(inst) {
         const def = ksStampDef(inst.stampId);
         if (!def) return null;
-        const m = ksMetrics(def, inst.scale);
+        const m = ksMetrics(def, inst.scale, inst);
         return { x: inst.x, y: inst.y, w: m.w, h: m.h };
       }
 
@@ -5325,18 +5337,16 @@
       function ksDrawStamp(ctx, inst, showUI) {
         const def = ksStampDef(inst.stampId);
         if (!def) return null;
-        const m = ksMetrics(def, inst.scale);
+        const m = ksMetrics(def, inst.scale, inst);
         const ink = KS_INKS[inst.ink] || inst.ink || KS_INKS.blue;
         const x0 = inst.x, y0 = inst.y;
         const left = x0 + m.padX, right = x0 + m.w - m.padX;
         ctx.save();
-        // A light white backing keeps the stamp readable where it lands on printed text.
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.fillRect(x0, y0, m.w, m.h);
+        // พื้นหลังโปร่งใส เหมือนประทับตรายางจริงลงบนกระดาษ
         ctx.fillStyle = ink;
         ctx.textBaseline = 'alphabetic';
-        def.lines.forEach((line, i) => {
-          const baseline = y0 + m.padY + (i + 1) * m.lineH - m.lineH * 0.3;
+        ksVisibleLines(def, inst).forEach(({ line, i }, row) => {
+          const baseline = y0 + m.padY + (row + 1) * m.lineH - m.lineH * 0.3;
           const weight = line.b ? 700 : 400;
           ctx.font = `${weight} ${m.fontPx}px "Sarabun", sans-serif`;
           const val = (inst.values && inst.values[i]) || '';
@@ -5421,6 +5431,17 @@
           ctx.lineWidth = 2;
           ctx.fillRect(rect.x + rect.w + 3 - hs / 2, rect.y + rect.h + 3 - hs / 2, hs, hs);
           ctx.strokeRect(rect.x + rect.w + 3 - hs / 2, rect.y + rect.h + 3 - hs / 2, hs, hs);
+          if (isSel) {
+            // ปุ่ม × ลบตรานี้ (มุมขวาบน)
+            const cx = rect.x + rect.w + 3, cy = rect.y - 3, cr = 10;
+            ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626'; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4);
+            ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4);
+            ctx.stroke();
+          }
           ctx.restore();
         }
         return rect;
@@ -5482,7 +5503,14 @@
         if (!inst || !def) { box.style.display = 'none'; box.innerHTML = ''; return; }
         let fields = '';
         let checks = '';
+        const hid = inst.hidden || {};
+        let rows = '';
         def.lines.forEach((line, i) => {
+          const lbl = ksFillUnit(line.t).replace(/\[\]/g, '☐ ').replace(/[~|]/g, ' ').replace(/\.{4,}/g, '…').trim() || '(บรรทัดว่าง)';
+          rows += hid[i]
+            ? `<span class="ks-row ks-row-off" title="บรรทัดที่ลบแล้ว">${escapeHtml(lbl)}<button type="button" class="ks-row-btn" data-ks-show="${i}" title="ใส่บรรทัดนี้กลับ">↺</button></span>`
+            : `<span class="ks-row">${escapeHtml(lbl)}<button type="button" class="ks-row-btn" data-ks-hide="${i}" title="ลบบรรทัดนี้ออกจากตรา">×</button></span>`;
+          if (hid[i]) return;
           if (ksFieldKind(line.t)) {
             fields += `<label class="ks-field"><span>${escapeHtml(ksFieldLabel(def, i))}</span>` +
               `<input type="text" class="input-field" data-ks-line="${i}" value="${escapeHtml((inst.values && inst.values[i]) || '')}"></label>`;
@@ -5503,9 +5531,10 @@
           `<span class="ks-editor-actions"><label>สีหมึก <select class="status-select" id="ksInkSelect">${inkOpts}</select></label>` +
           `<button type="button" class="btn btn-secondary btn-sm" id="ksBtnAutofill">เติมข้อมูลจากระบบใหม่</button>` +
           `<button type="button" class="btn btn-secondary btn-sm" id="ksBtnDelete">ลบตรานี้</button></span></div>` +
+          `<div class="ks-rows-head">บรรทัดในตรา <span class="ks-hint" style="margin:0">— กด × เพื่อลบบรรทัด/ช่องที่ไม่ใช้ (กด ↺ เพื่อใส่กลับ)</span></div><div class="ks-rows">${rows}</div>` +
           (checks ? `<div class="ks-checks">${checks}</div>` : '') +
           (fields ? `<div class="ks-fields">${fields}</div>` : '<div class="ks-hint">ตรานี้ไม่มีช่องให้เติมข้อความ</div>') +
-          '<div class="ks-hint">ลากตราเพื่อย้าย • ลากจุดมุมขวาล่างเพื่อย่อ-ขยาย • ช่อง (ลงชื่อ) เว้นไว้ลงนามจริงหรือใช้ลายเซ็นดิจิทัล</div>';
+          '<div class="ks-hint">ลากตราเพื่อย้าย • ลากจุดมุมขวาล่างเพื่อย่อ-ขยาย • กดปุ่ม × สีแดงบนตรา หรือปุ่ม Delete เพื่อลบตรา • ช่อง (ลงชื่อ) เว้นไว้ลงนามจริงหรือใช้ลายเซ็นดิจิทัล</div>';
         box.style.display = 'block';
       }
 
@@ -5579,6 +5608,43 @@
         showToast(`นำเข้าตรายาง ${added} แบบ` + (skipped ? ` (ข้าม ${skipped} แบบที่มีอยู่แล้ว)` : ''));
       }
 
+      function ksDeleteStamp(doc, uid) {
+        if (!doc || !uid) return;
+        const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+        const list = (typeof muStampListOf === 'function' && muStampListOf(doc, uid)) || ksDocStamps(doc, placement);
+        const at = list.findIndex(s => s.uid === uid);
+        if (at !== -1) list.splice(at, 1);
+        if (selectedKrubStampUid === uid) selectedKrubStampUid = '';
+        ksRenderEditor();
+        ksRedraw(doc, true);
+        showToast('ลบตรายางแล้ว');
+      }
+
+      // กดปุ่ม × บนตราที่เลือก (ทุกหน้า) = ลบตรา
+      document.addEventListener('pointerdown', function (e) {
+        const c = e.target;
+        if (!selectedKrubStampUid || !c || c.tagName !== 'CANVAS') return;
+        if (c.id !== 'stampedDocCanvas' && !(c.dataset && c.dataset.muPage)) return;
+        const doc = getActiveDoc();
+        const inst = ksFindInst(doc, selectedKrubStampUid);
+        const r = inst && ksRect(inst);
+        if (!r) return;
+        const b = c.getBoundingClientRect();
+        const px = (e.clientX - b.left) * 794 / b.width, py = (e.clientY - b.top) * 1123 / b.height;
+        if (Math.hypot(px - (r.x + r.w + 3), py - (r.y - 3)) <= 13) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          ksDeleteStamp(doc, inst.uid);
+        }
+      }, true);
+
+      document.addEventListener('keydown', function (e) {
+        if ((e.key !== 'Delete' && e.key !== 'Backspace') || !selectedKrubStampUid) return;
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        e.preventDefault();
+        ksDeleteStamp(getActiveDoc(), selectedKrubStampUid);
+      });
+
       function ksWireUI() {
         ksRenderPicker();
         const btnAdd = document.getElementById('btnKrubStampAdd');
@@ -5638,14 +5704,21 @@
             const doc = getActiveDoc();
             const inst = ksFindInst(doc, selectedKrubStampUid);
             if (!inst) return;
-            if (e.target.id === 'ksBtnDelete') {
-              const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
-              const list = (typeof muStampListOf === 'function' && muStampListOf(doc, inst.uid)) || ksDocStamps(doc, placement);
-              const at = list.findIndex(s => s.uid === inst.uid);
-              if (at !== -1) list.splice(at, 1);
-              selectedKrubStampUid = '';
+            const rb = e.target.closest ? e.target.closest('[data-ks-hide],[data-ks-show]') : null;
+            if (rb) {
+              inst.hidden = inst.hidden || {};
+              if (rb.dataset.ksHide !== undefined) {
+                const def = ksStampDef(inst.stampId);
+                const left = def ? ksVisibleLines(def, inst).length : 2;
+                if (left <= 1) { showToast('ตราต้องเหลืออย่างน้อย 1 บรรทัด — ถ้าไม่ใช้ทั้งตราให้กด "ลบตรานี้"'); return; }
+                inst.hidden[rb.dataset.ksHide] = true;
+              } else delete inst.hidden[rb.dataset.ksShow];
               ksRenderEditor();
               ksRedraw(doc, true);
+              return;
+            }
+            if (e.target.id === 'ksBtnDelete') {
+              ksDeleteStamp(doc, inst.uid);
             } else if (e.target.id === 'ksBtnAutofill') {
               const def = ksStampDef(inst.stampId);
               if (def) inst.values = Object.assign({}, inst.values, ksAutoValues(def, doc));
@@ -11775,7 +11848,7 @@
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
-        stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y })); }); return o; },
+        stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y, hidden: Object.keys(x.hidden || {}), rect: ksRect(x) })); }); return o; },
         pdfStampCheck: async () => {
           const d = getActiveDoc();
           if (!d.rawPdfBytes || !window.PDFLib) return null;
