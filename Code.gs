@@ -1043,7 +1043,7 @@ function readAll_(name) {
   for (var r = 1; r < vals.length; r++) {
     if (vals[r].join('') === '') continue;
     var o = { _row: r + 1 };
-    head.forEach(function (h, i) { if (h) o[h] = vals[r][i]; });
+    head.forEach(function (h, i) { if (h) o[h] = fixCell_(h, vals[r][i]); });
     out.push(o);
   }
   _cache[name] = out;
@@ -1063,8 +1063,19 @@ function toRow_(name, obj) {
     var v = obj[h];
     if (v === undefined || v === null) return '';
     if (typeof v === 'boolean') return v;
+    // บังคับเป็นข้อความ: กันชีตแปลง "1/2569" เป็นวันที่ หรือ "0812..." เป็นตัวเลข
+    if (typeof v === 'string' && /^[0-9+\-=]/.test(v)) return "'" + v;
     return v;
   });
+}
+
+/** แปลงค่าที่ชีตเคยแปลงอัตโนมัติกลับเป็นข้อความ (เช่น เลขทะเบียนรับ 1/2569 ที่กลายเป็นวันที่) */
+function fixCell_(header, v) {
+  if (header === 'regNo' && v instanceof Date) {
+    return Utilities.formatDate(v, ss_().getSpreadsheetTimeZone(), 'M/yyyy');
+  }
+  if ((header === 'telegramChatId' || header === 'bindCode') && typeof v === 'number') return String(v);
+  return v;
 }
 
 function appendRow_(name, obj) {
