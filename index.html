@@ -2254,6 +2254,44 @@
     body.mu-focus .stats-strip > * { padding: 8px 12px !important; }
     body.mu-focus .card-subtitle { font-size: 12.5px; }
     .mu-step-hint { font-size: 12.5px; color: var(--muted, #64748b); margin-left: 6px; }
+
+    /* ===== แท็บแยกหน้า + สีประจำแต่ละแท็บ ===== */
+    .step-pill[data-scroll-to="sec-register"] { --tab: #0f766e; }
+    .step-pill[data-scroll-to="sec-step1"] { --tab: #2563eb; }
+    .step-pill[data-scroll-to="sec-step2"] { --tab: #7c3aed; }
+    .step-pill[data-scroll-to="sec-step3"] { --tab: #ea580c; }
+    .step-pill[data-scroll-to="sec-step4"] { --tab: #16a34a; }
+    .step-pill[data-scroll-to="sec-step5"] { --tab: #dc2626; }
+    .step-pill[data-scroll-to="sec-step6"] { --tab: #a16207; }
+    body.mu-tabs .step-nav-bar { position: sticky; top: 0; z-index: 400; box-shadow: 0 2px 8px rgba(15,23,42,.06); }
+    body.mu-tabs .step-pill { position: relative; background: color-mix(in srgb, var(--tab) 9%, #fff); border: 1.5px solid color-mix(in srgb, var(--tab) 35%, #fff); color: color-mix(in srgb, var(--tab) 80%, #000); padding: 8px 14px; border-radius: 10px; }
+    body.mu-tabs .step-pill .step-num { background: var(--tab); color: #fff; }
+    body.mu-tabs .step-pill:hover { background: color-mix(in srgb, var(--tab) 18%, #fff); color: color-mix(in srgb, var(--tab) 90%, #000); }
+    body.mu-tabs .step-pill.mu-tab-active { background: var(--tab); border-color: var(--tab); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--tab) 40%, transparent); }
+    body.mu-tabs .step-pill.mu-tab-active .step-num { background: #fff; color: var(--tab); }
+    .mu-tab-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+    body.mu-tabs .mu-page-hidden { display: none !important; }
+    body.mu-tabs .two-col-grid.two-col-equal { grid-template-columns: 1fr !important; }
+    body.mu-tabs.mu-on-register #muDocBanner, body.mu-tabs.mu-on-register #muYearWarn { display: none !important; }
+    body.mu-tabs #sec-register { border-top: 4px solid #0f766e; }
+    body.mu-tabs #sec-step1 { border-top: 4px solid #2563eb; }
+    body.mu-tabs #sec-step2 { border-top: 4px solid #7c3aed; }
+    body.mu-tabs #sec-step3 { border-top: 4px solid #ea580c; }
+    body.mu-tabs #sec-step4 { border-top: 4px solid #16a34a; }
+    body.mu-tabs #sec-step5 { border-top: 4px solid #dc2626; }
+    body.mu-tabs #sec-step6 { border-top: 4px solid #a16207; }
+    body.mu-tabs #sec-register .section-badge { background: #0f766e !important; }
+    body.mu-tabs #sec-step1 .section-badge { background: #2563eb; } body.mu-tabs #sec-step2 .section-badge { background: #7c3aed; }
+    body.mu-tabs #sec-step3 .section-badge { background: #ea580c; } body.mu-tabs #sec-step4 .section-badge { background: #16a34a; }
+    body.mu-tabs #sec-step5 .section-badge { background: #dc2626; } body.mu-tabs #sec-step6 .section-badge { background: #a16207; }
+    body.mu-tabs .two-col-grid.two-col-equal:not(:has(> section:not(.mu-page-hidden))) { display: none !important; }
+    body.mu-in #docRegisterBody td:nth-child(2) { min-width: 280px; }
+    body.mu-in #sec-register table th:nth-child(2) { min-width: 280px; }
+    .mu-row-tag { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .mu-row-tag .mu-pill { margin-top: 0; }
+    .mu-doc-title { font-weight: 700; color: var(--ink, #0f172a); }
+    .mu-pagenav { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 18px; }
+    @media (max-width: 760px) { body.mu-tabs .step-pill { padding: 6px 9px; font-size: 12.5px; } }
     /* ซ่อนส่วนที่ไม่เกี่ยวข้องตามบทบาท */
     body.mu-in:not(.mu-admin) #btnOpenSettingsModal,
     body.mu-in:not(.mu-admin) #btnQuickEditPersonnel,
@@ -10675,10 +10713,12 @@
         } else if (s.myTurn) {
           const hint = { clerk: 'ตรวจข้อความเกษียน ① ในส่วนที่ 5 แล้วกดปุ่มส่งต่อในแถบสายงาน', deputy: 'พิมพ์ความเห็น ② ในส่วนที่ 5 แล้วกด "เสนอต่อผู้อำนวยการ" หรือส่งคืนธุรการ', director: 'เลือกคำวินิจฉัยและพิมพ์คำสั่งการ ③ ในส่วนที่ 5 แล้วกด "ลงนามสั่งการ"' }[s.stage]
             || 'ผู้อำนวยการสั่งการแล้ว — เลือกผู้รับผิดชอบในส่วนที่ 2 แล้วทำขั้นที่ 4–5 ในส่วนที่ 5 ระบบจะแจ้งเตือนผู้เกี่ยวข้องให้อัตโนมัติ';
-          action = `<button type="button" class="btn btn-primary btn-sm" id="muGoStep5">ไปที่ส่วนที่ 5 →</button><div class="mu-hint">${escapeHtml(hint)}</div>`;
+          const isReturn = s.stage === 'returned' || s.stage === 'distributed';
+          const goLabel = isReturn ? (MU.page === 'sec-step2' ? 'ไปหน้า 5 ส่งแจ้งเตือน →' : 'ไปหน้า 2 เลือกผู้รับผิดชอบ →') : (MU.page === 'sec-step5' ? '' : 'ไปหน้า 5 เกษียนหนังสือ →');
+          action = `${goLabel ? `<button type="button" class="btn btn-primary btn-sm" id="muGoStep5">${goLabel}</button>` : ''}<div class="mu-hint">${escapeHtml(hint)}</div>`;
         }
         el.innerHTML = `<div class="mu-banner ${s.myTurn ? 'turn' : ''}">
-          <div><strong>ทะเบียนรับ ${escapeHtml(s.regNo || '')}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
+          <div><div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')}</div><strong>ทะเบียนรับ ${escapeHtml(s.regNo || '')}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
           <div class="mu-banner-actions">${action}</div></div>`;
         const ack = document.getElementById('muAckBtn');
         if (ack) ack.onclick = async () => {
@@ -10692,7 +10732,7 @@
           } catch (err) { ack.disabled = false; showToast(err.message); }
         };
         const g5 = document.getElementById('muGoStep5');
-        if (g5) g5.onclick = () => { MU.secOverride['sec-step5'] = true; muApplySections(); const s5 = document.getElementById('sec-step5'); if (s5) s5.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        if (g5) g5.onclick = () => muShowPage(MU.page === 'sec-step5' ? 'sec-step2' : (doc._srv && (doc._srv.stage === 'returned' || doc._srv.stage === 'distributed') && MU.page !== 'sec-step2' ? 'sec-step2' : 'sec-step5'));
       }
 
       // ---------- ตรวจสิทธิ์ปุ่มสายงาน แล้วส่งต่อผ่านเซิร์ฟเวอร์ ----------
@@ -10801,6 +10841,10 @@
         }, true);
       }
       docRegisterBody.addEventListener('click', function (e) {
+        if (MU.user && !e.target.closest('button, a, input, select')) {
+          const row = e.target.closest('tr[data-doc-id]');
+          if (row) setTimeout(() => { const d = getActiveDoc(); if (d && d.id === row.getAttribute('data-doc-id')) muShowPage(muRecommendedPage(d)); }, 0);
+        }
         const del = e.target.closest('.btn-delete-doc');
         if (!del || !MU.user) return;
         const doc = documents.find(d => d.id === del.getAttribute('data-delete-doc-id'));
@@ -10895,11 +10939,7 @@
         if (!documents.some(d => d.id === id)) { showToast('ไม่พบหนังสือ หรือท่านไม่มีสิทธิ์เปิด'); return; }
         activeDocId = id; activePage = '1'; customReasonEdited = false;
         renderAll();
-        if (scroll) {
-          const doc = getActiveDoc();
-          const target = doc._srv && doc._srv.myTurn && MU.user.role !== 'staff' ? 'sec-step5' : 'sec-step1';
-          setTimeout(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
-        }
+        if (scroll) muShowPage(muRecommendedPage(getActiveDoc()));
       }
 
       // ---------- โหลด / รีเฟรชรายการหนังสือ ----------
@@ -11241,6 +11281,7 @@
         const pending = MU.pendingAtt || [];
         MU.pendingAtt = [];
         await muOrigHandleUpload(file);
+        if (MU.user) setTimeout(() => { const d = getActiveDoc(); if (d && !before.has(d.id)) muShowPage('sec-step1'); }, 300);
         if (!MU.user || !pending.length) return;
         let nd = null;
         for (let i = 0; i < 120 && !nd; i++) {
@@ -11316,55 +11357,48 @@
       }
 
 
-      // ---------- UI กระชับ: เปิดเฉพาะส่วนที่ต้องใช้ในขั้นตอนนี้ ----------
+      // ---------- แยกเป็นหลายหน้า: แสดงทีละส่วนตามแท็บ ----------
       const MU_SECTIONS = ['sec-register', 'sec-step1', 'sec-step2', 'sec-step3', 'sec-step4', 'sec-step5', 'sec-step6'];
-      MU.focus = muStore('saraban.mu.focus') !== '0';
-      MU.secOverride = {};
+      MU.focus = true;
+      MU.page = null;
       MU.secDocId = null;
 
-      function muSectionPlan(doc) {
+      function muRecommendedPage(doc) {
         const me = MU.user, s = doc && doc._srv;
-        if (me.role === 'staff') return ['sec-register', 'sec-step1'];
-        if (!doc || doc._sample) return ['sec-register', 'sec-step1'];
-        if (s && s.myTurn && ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1) return ['sec-register', 'sec-step1', 'sec-step5'];
-        if (s && s.myTurn) return ['sec-register', 'sec-step1', 'sec-step2', 'sec-step5'];
-        if (me.role === 'director') return ['sec-register', 'sec-step1'];
-        return ['sec-register', 'sec-step1', 'sec-step4'];
+        if (!doc || doc._sample) return 'sec-register';
+        if (me.role === 'staff') return 'sec-step1';
+        if (s && s.myTurn && ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1) return 'sec-step5';
+        if (s && s.myTurn) return 'sec-step2';
+        return 'sec-step1';
+      }
+
+      function muPageAllowed(id) {
+        const pill = document.querySelector(`.step-pill[data-scroll-to="${id}"]`);
+        const sec = document.getElementById(id);
+        if (!sec) return false;
+        if (pill && getComputedStyle(pill).display === 'none') return false;
+        return true;
+      }
+
+      function muShowPage(id, scrollTop) {
+        if (!muPageAllowed(id)) id = 'sec-register';
+        MU.page = id;
+        muApplySections();
+        if (scrollTop !== false) {
+          const main = document.querySelector('main.container') || document.body;
+          const top = main.getBoundingClientRect().top + window.scrollY - 70;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
       }
 
       function muSetupCollapsible() {
-        MU_SECTIONS.forEach(id => {
-          const sec = document.getElementById(id);
-          if (!sec || sec.classList.contains('mu-collapsible')) return;
-          const head = sec.querySelector(':scope > .card-header');
-          if (!head) return;
-          sec.classList.add('mu-collapsible');
-          const chev = document.createElement('span');
-          chev.className = 'mu-chev';
-          head.appendChild(chev);
-          head.addEventListener('click', e => {
-            if (e.target.closest('button, a, input, select, label, textarea')) return;
-            const open = sec.classList.contains('mu-collapsed');
-            MU.secOverride[id] = open;
-            muApplySections();
-          });
-        });
-        // แถบขั้นตอนด้านบน: กดแล้วเปิดส่วนนั้นก่อนเลื่อนไป
+        document.body.classList.add('mu-tabs', 'mu-focus');
+        // แท็บด้านบน = เปลี่ยนหน้า
         document.querySelectorAll('.step-pill[data-scroll-to]').forEach(p => {
-          p.addEventListener('click', () => { const id = p.getAttribute('data-scroll-to'); MU.secOverride[id] = true; muApplySections(); }, true);
+          if (p.dataset.muTab) return;
+          p.dataset.muTab = '1';
+          p.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); muShowPage(p.getAttribute('data-scroll-to')); }, true);
         });
-        // ปุ่มสลับโหมด
-        const nav = document.querySelector('.step-nav-inner');
-        if (nav && !document.getElementById('muFocusToggle')) {
-          const t = document.createElement('label');
-          t.className = 'mu-focus-toggle'; t.id = 'muFocusToggle';
-          t.title = 'เปิดเฉพาะส่วนที่ต้องใช้ในขั้นตอนปัจจุบัน — ปิดเพื่อแสดงทุกส่วน';
-          t.innerHTML = '<input type="checkbox" id="muFocusChk"> เฉพาะงานของฉัน';
-          nav.appendChild(t);
-          const chk = t.querySelector('input');
-          chk.checked = MU.focus;
-          chk.addEventListener('change', () => { MU.focus = chk.checked; muStore('saraban.mu.focus', MU.focus ? '1' : '0'); MU.secOverride = {}; muApplySections(); });
-        }
         // แถบเครื่องมือรูปแบบตัวอักษรในส่วนที่ 5
         const tb = document.querySelector('.endorse-sheet-toolbar');
         if (tb && !document.getElementById('muFmtBtn')) {
@@ -11398,19 +11432,42 @@
 
       function muApplySections() {
         const doc = getActiveDoc();
-        if (MU.secDocId !== (doc && doc.id)) { MU.secDocId = doc && doc.id; MU.secOverride = {}; }
-        document.body.classList.toggle('mu-focus', MU.focus);
-        const plan = muSectionPlan(doc);
+        if (MU.secDocId !== (doc && doc.id)) {
+          const first = MU.secDocId === null;
+          MU.secDocId = doc && doc.id;
+          if (!first || !MU.page) MU.page = (first && !(doc && doc._srv && doc._srv.myTurn)) ? 'sec-register' : muRecommendedPage(doc);
+        }
+        if (!MU.page || !muPageAllowed(MU.page)) MU.page = 'sec-register';
         MU_SECTIONS.forEach(id => {
           const sec = document.getElementById(id);
-          if (!sec || !sec.classList.contains('mu-collapsible')) return;
-          let open = MU.focus ? plan.indexOf(id) !== -1 : true;
-          if (MU.secOverride[id] !== undefined) open = MU.secOverride[id];
-          sec.classList.toggle('mu-collapsed', !open);
-          const chev = sec.querySelector(':scope > .card-header > .mu-chev');
-          if (chev) chev.textContent = open ? '▾ ย่อ' : '▸ เปิดดู';
+          if (sec) sec.classList.toggle('mu-page-hidden', id !== MU.page);
+        });
+        // กล่องย่อยที่อยู่ใน grid ของส่วนที่ 2-3
+        document.body.classList.toggle('mu-on-register', MU.page === 'sec-register');
+        document.querySelectorAll('.step-pill[data-scroll-to]').forEach(p => {
+          const id = p.getAttribute('data-scroll-to');
+          p.classList.toggle('mu-tab-active', id === MU.page);
+          let badge = p.querySelector('.mu-tab-badge');
+          let val = '';
+          if (id === 'sec-register') { const n = documents.filter(d => d._srv && d._srv.myTurn).length; val = n ? String(n) : ''; }
+          if (id === 'sec-step5' && doc && doc._srv && doc._srv.myTurn && MU.user.role !== 'staff') val = '●';
+          if (id === 'sec-step1' && doc && doc._srv && doc._srv.myTurn && MU.user.role === 'staff') val = '●';
+          if (val) { if (!badge) { badge = document.createElement('span'); badge.className = 'mu-tab-badge'; p.appendChild(badge); } badge.textContent = val; }
+          else if (badge) badge.remove();
         });
       }
+
+      // ปุ่มเดิมที่ "เลื่อนไปยังส่วนอื่น" ให้เปลี่ยนแท็บให้ด้วย
+      const muOrigScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function () {
+        try {
+          if (MU.user && document.body.classList.contains('mu-tabs')) {
+            const sec = this.closest && this.closest(MU_SECTIONS.map(i => '#' + i).join(','));
+            if (sec && sec.id !== MU.page && sec.classList.contains('mu-page-hidden')) { MU.page = sec.id; muApplySections(); }
+          }
+        } catch (err) {}
+        return muOrigScrollIntoView.apply(this, arguments);
+      };
 
       function muHideFutureTiers(doc) {
         const end = doc._end || {}, myTier = MU_TIER_OF_ROLE[MU.user.role];
