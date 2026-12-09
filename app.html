@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบสารบรรณอัจฉริยะ — เกษียนหนังสือตามสายงาน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --ink: #1d2433; --muted: #5d6779; --line: #dfe4ec;
+    --brand: #1f4e8c; --brand-2: #e8f0fb; --ok: #1d7a46; --ok-bg: #e5f5ec; --warn: #a15c00; --warn-bg: #fff3dc;
+    --bad: #b3261e; --bad-bg: #fde8e6; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Sarabun', system-ui, sans-serif; font-size: 16px; }
+  button, input, select, textarea { font: inherit; }
+  a { color: var(--brand); }
+  .hidden { display: none !important; }
+  header.top { background: var(--brand); color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 18px; position: sticky; top: 0; z-index: 20; }
+  header.top .title { font-weight: 700; font-size: 18px; line-height: 1.2; }
+  header.top .title small { display: block; font-weight: 400; font-size: 13px; opacity: .85; }
+  header.top .spacer { flex: 1; }
+  header.top .who { text-align: right; font-size: 14px; line-height: 1.25; }
+  header.top .who b { display: block; }
+  .icon-btn { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; position: relative; }
+  .icon-btn:hover { background: rgba(255,255,255,.24); }
+  .badge-dot { position: absolute; top: -4px; right: -4px; background: #e53935; color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+  nav.tabs { display: flex; gap: 4px; padding: 0 18px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav.tabs button { border: 0; background: none; padding: 12px 14px; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; }
+  nav.tabs button.active { color: var(--brand); border-bottom-color: var(--brand); }
+  nav.tabs .count { background: var(--bad); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 19px; }
+  .card h3 { margin: 16px 0 8px; font-size: 16px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  label.f { display: block; font-size: 14px; color: var(--muted); font-weight: 600; }
+  label.f input, label.f select, label.f textarea { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-weight: 400; }
+  label.f textarea { min-height: 120px; resize: vertical; line-height: 1.55; }
+  label.chk { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 6px 0; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn.ghost { background: #fff; color: var(--brand); }
+  .btn.ok { background: var(--ok); border-color: var(--ok); }
+  .btn.bad { background: #fff; color: var(--bad); border-color: var(--bad); }
+  .btn.sm { padding: 5px 10px; font-size: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  table.list { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.list th { text-align: left; color: var(--muted); font-weight: 600; font-size: 13px; border-bottom: 2px solid var(--line); padding: 8px; }
+  table.list td { border-bottom: 1px solid var(--line); padding: 10px 8px; vertical-align: top; }
+  table.list tr.click { cursor: pointer; }
+  table.list tr.click:hover td { background: var(--brand-2); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--brand-2); color: var(--brand); white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+  .step { flex: 1; min-width: 120px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--muted); background: #fafbfd; }
+  .step b { display: block; color: var(--ink); font-size: 14px; }
+  .step.done { border-color: #9fd4b4; background: var(--ok-bg); }
+  .step.now { border-color: var(--brand); background: var(--brand-2); box-shadow: 0 0 0 2px var(--brand-2); }
+  .step.skip { opacity: .45; }
+  .doc-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+  .viewer { background: #e9edf3; border-radius: var(--radius); padding: 12px; max-height: calc(100vh - 150px); overflow: auto; position: sticky; top: 70px; }
+  .page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .page canvas, .page img.pg { display: block; width: 100%; height: auto; }
+  .page-label { font-size: 12px; color: var(--muted); text-align: center; margin: -6px 0 10px; }
+  .ebox { position: absolute; border: 1px dashed transparent; padding: 2px 4px; font-family: 'Sarabun', sans-serif; color: #0d2a8a; line-height: 1.3; word-break: break-word; }
+  .ebox .txt { white-space: pre-wrap; }
+  .ebox.editable { border-color: #6f8fd6; background: rgba(255,255,255,.55); cursor: move; touch-action: none; }
+  .ebox.draft { border-color: #e0a000; background: rgba(255,248,220,.75); }
+  .ebox .num { font-weight: 700; }
+  .ebox .sig { text-align: center; margin-top: 2px; }
+  .ebox .sig img { max-height: 3.2em; max-width: 70%; }
+  .ebox .who { text-align: center; }
+  .ebox .tools { white-space: nowrap; font-size: 12px; position: absolute; top: -26px; left: 0; display: none; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 2px; z-index: 3; }
+  .ebox.editable:hover .tools, .ebox.editable.active .tools { display: flex; }
+  .ebox .tools button { border: 0; background: #f0f3f8; border-radius: 4px; cursor: pointer; font-size: 12px; padding: 1px 6px; }
+  .nofile { padding: 40px 20px; text-align: center; color: var(--muted); background: #fff; border-radius: 8px; }
+  .timeline { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .timeline li { border-left: 3px solid var(--line); padding: 2px 0 10px 12px; position: relative; }
+  .timeline li::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); position: absolute; left: -6px; top: 7px; }
+  .timeline .t { color: var(--muted); font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: 15px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .endorse-show { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 15px; white-space: pre-wrap; }
+  .endorse-show .h { font-weight: 700; color: var(--brand); margin-bottom: 4px; white-space: normal; }
+  .notif-panel { position: absolute; right: 18px; top: 58px; width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 40; }
+  .notif-panel .item { padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; white-space: pre-wrap; }
+  .notif-panel .item.unread { background: var(--brand-2); }
+  .notif-panel .item b { display: block; white-space: normal; }
+  .center-box { max-width: 460px; margin: 60px auto; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 100; max-width: 90vw; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .toast.err { background: var(--bad); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(20,30,50,.45); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+  .modal { background: #fff; border-radius: var(--radius); padding: 20px; width: min(560px, 100%); max-height: 90vh; overflow: auto; }
+  .sigpad { border: 1px dashed #8a97ad; border-radius: 8px; background: #fff; touch-action: none; width: 100%; max-width: 460px; height: 170px; display: block; }
+  .sig-preview { max-height: 80px; border: 1px solid var(--line); border-radius: 6px; padding: 4px; background: #fff; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .search { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 240px; }
+  #printArea { display: none; }
+  @media (max-width: 900px) {
+    .doc-layout { grid-template-columns: 1fr; }
+    .viewer { position: static; max-height: none; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    header.top .who { display: none; }
+    table.list .hide-sm { display: none; }
+  }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block !important; }
+    #printArea .ppage { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
+    #printArea .ppage:last-child { page-break-after: auto; break-after: auto; }
+    #printArea .ppage img.pg { width: 210mm; height: 297mm; object-fit: contain; display: block; }
+    #printArea .ebox { border: 0 !important; background: none !important; }
+    #printArea .ebox .tools { display: none !important; }
+    #printArea .slip { padding: 20mm 20mm 15mm 30mm; font-size: 16pt; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="printArea"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ระบบสารบรรณอัจฉริยะ (หลายผู้ใช้) — หน้าเว็บ
+   เชื่อมต่อ Google Apps Script Web App (Code.gs) ผ่าน URL ด้านล่าง
+   ===================================================================== */
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec'; // วาง URL Web App (ลงท้าย /exec) ที่นี่ หรือกรอกในหน้าแรกของระบบ
+
+const ROLE_LABEL = { clerk: 'เจ้าหน้าที่ธุรการ', deputy: 'รองผู้อำนวยการโรงเรียน', director: 'ผู้อำนวยการโรงเรียน', staff: 'ครู/บุคลากร' };
+const LEVEL_LABEL = { 1: 'เจ้าหน้าที่ธุรการ', 2: 'รองผู้อำนวยการ', 3: 'ผู้อำนวยการ' };
+const CIRCLED = { 1: '①', 2: '②', 3: '③' };
+const TH_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const DEFAULT_LAYOUT = {
+  1: { page: 1, x: 0.04, y: 0.60, w: 0.30, fs: 16 },
+  2: { page: 1, x: 0.36, y: 0.60, w: 0.30, fs: 16 },
+  3: { page: 1, x: 0.68, y: 0.60, w: 0.29, fs: 16 }
+};
+
+const TEMPLATES = {
+  1: [
+    { label: 'เสนอ ผอ. พิจารณา', text: d => `เรียน ผู้อำนวยการโรงเรียน\n    ${d.fromAgency || '........................'} ส่งหนังสือ เรื่อง ${d.subject || '........................'}${d.dueDate ? ` กำหนด ${d.dueDate}` : ''}\n    เห็นควรมอบ ........................ ดำเนินการ\n    จึงเรียนมาเพื่อโปรดพิจารณา` },
+    { label: 'เพื่อโปรดทราบ', text: d => `เรียน ผู้อำนวยการโรงเรียน\n    ${d.fromAgency || '........................'} แจ้งเรื่อง ${d.subject || '........................'}\n    จึงเรียนมาเพื่อโปรดทราบ` }
+  ],
+  2: [
+    { label: 'เห็นควรตามที่ธุรการเสนอ', text: () => 'เรียน ผู้อำนวยการโรงเรียน\n    เห็นควรดำเนินการตามที่เจ้าหน้าที่ธุรการเสนอ' },
+    { label: 'ทราบและมอบงาน', text: () => 'เรียน ผู้อำนวยการโรงเรียน\n    เพื่อโปรดทราบ และเห็นควรมอบ ........................ ดำเนินการ' },
+    { label: 'เห็นควรอนุญาต/อนุมัติ', text: () => 'เรียน ผู้อำนวยการโรงเรียน\n    ได้ตรวจสอบแล้วเป็นไปตามระเบียบ เห็นควรอนุญาต/อนุมัติ' },
+    { label: 'เห็นควรไม่อนุญาต', text: () => 'เรียน ผู้อำนวยการโรงเรียน\n    เห็นควรไม่อนุญาต/ไม่อนุมัติ เนื่องจาก ........................' }
+  ],
+  3: [
+    { label: '1) อนุญาต / อนุมัติ', text: () => '- อนุญาต/อนุมัติ\n- ดำเนินการตามระเบียบ' },
+    { label: '2) ทราบ / แจ้ง / มอบ', text: () => '- ทราบ\n- มอบ ........................ ดำเนินการ' },
+    { label: '3) ไม่เห็นด้วยตามเสนอ', text: () => '- ไม่เห็นด้วยตามที่เสนอ\n- มอบ ........................ ดำเนินการแทน แล้วรายงานให้ทราบ' },
+    { label: '4) ไม่อนุญาต / ไม่อนุมัติ', text: () => '- ไม่อนุญาต/ไม่อนุมัติ เนื่องจาก ........................' },
+    { label: '5) สั่งการเพิ่มเติม / ให้ทบทวน', text: () => '- ให้ทบทวน ........................ แล้วเสนอใหม่' },
+    { label: '6) ชะลอเรื่องไว้ก่อน', text: () => '- ชะลอเรื่องไว้ก่อน เนื่องจาก ........................' },
+    { label: '7) อนุญาตในหลักการ', text: () => '- อนุญาต/อนุมัติในหลักการ โดยให้ ........................' }
+  ]
+};
+
+/* ---------------- state ---------------- */
+const S = { api: '', token: '', user: null, settings: {}, tab: '', unread: 0, inboxCount: 0, doc: null, pages: [], users: null, draft: null, pollTimer: null };
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function $(sel, root) { return (root || document).querySelector(sel); }
+function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
+function thaiDateStr(d) { return `${d.getDate()} ${TH_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; }
+function fmtTime(iso) { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return String(iso); return `${d.getDate()} ${TH_MONTHS[d.getMonth()]} ${String(d.getFullYear() + 543).slice(2)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} น.`; }
+function toast(msg, isErr) { const t = document.createElement('div'); t.className = 'toast' + (isErr ? ' err' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), isErr ? 6000 : 3200); }
+
+async function api(action, data = {}) {
+  if (!S.api) throw new Error('ยังไม่ได้ตั้งค่า URL ของระบบ');
+  let res;
+  try {
+    res = await fetch(S.api, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...data }) });
+  } catch (e) {
+    throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือ URL ของ Web App');
+  }
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (ตรวจว่า Deploy เป็น Web app สิทธิ์ Anyone แล้ว)'); }
+  if (!j.ok) {
+    if (/เข้าสู่ระบบ|หมดเวลา|ระงับ/.test(j.error || '') && action !== 'login') { logout(true); }
+    throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  }
+  return j.data;
+}
+
+async function withBusy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; }
+}
+
+/* ---------------- boot ---------------- */
+async function boot() {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('api')) store('saraban.api', qs.get('api'));
+  S.api = DEFAULT_API_URL || store('saraban.api') || '';
+  S.token = store('saraban.token') || '';
+  if (!S.api) return renderApiSetup();
+  if (S.token) {
+    try {
+      const me = await api('me');
+      S.user = me.user; S.settings = me.settings; S.unread = me.unread;
+      return startApp(qs.get('doc'));
+    } catch (e) { /* fall through to login */ }
+  }
+  try {
+    const st = await api('setupStatus');
+    S.settings.schoolName = st.schoolName;
+    if (st.needsSetup) return renderAdminSetup();
+  } catch (e) {
+    return renderApiSetup(e.message);
+  }
+  renderLogin();
+}
+
+function shell(inner) { $('#app').innerHTML = inner; }
+
+function renderApiSetup(err) {
+  shell(`<div class="center-box card">
+    <h2>เชื่อมต่อระบบสารบรรณ</h2>
+    <p class="muted">วาง URL ของ Google Apps Script Web App (ลงท้ายด้วย <b>/exec</b>) ที่ได้จากการ Deploy ไฟล์ Code.gs</p>
+    ${err ? `<p class="pill bad">${esc(err)}</p>` : ''}
+    <label class="f">URL Web App<input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.api)}"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="saveApi">เชื่อมต่อ</button></div>
+  </div>`);
+  $('#saveApi').onclick = () => {
+    const v = $('#apiUrl').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)) return toast('URL ต้องขึ้นต้น https://script.google.com/ และลงท้าย /exec', true);
+    store('saraban.api', v); S.api = v; boot();
+  };
+}
+
+function renderAdminSetup() {
+  shell(`<div class="center-box card">
+    <h2>ตั้งค่าครั้งแรก</h2>
+    <p class="muted">สร้างบัญชีผู้ดูแลระบบคนแรก (ควรเป็นเจ้าหน้าที่ธุรการหรือผู้ที่ดูแลระบบของโรงเรียน)</p>
+    <label class="f">ชื่อโรงเรียน<input id="sSchool" placeholder="เช่น โรงเรียนบ้าน..."></label>
+    <label class="f">ชื่อ-สกุล<input id="sName"></label>
+    <label class="f">ตำแหน่ง<input id="sPos" placeholder="เช่น ครู / เจ้าหน้าที่ธุรการ"></label>
+    <label class="f">บทบาทในสายงานเกษียน<select id="sRole">${roleOptions('clerk')}</select></label>
+    <div class="grid2"><label class="f">ชื่อผู้ใช้ (ภาษาอังกฤษ)<input id="sUser" autocomplete="username"></label>
+    <label class="f">รหัสผ่าน (อย่างน้อย 6 ตัว)<input id="sPass" type="password" autocomplete="new-password"></label></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="doSetup">สร้างบัญชีและเข้าสู่ระบบ</button></div>
+  </div>`);
+  $('#doSetup').onclick = e => withBusy(e.target, async () => {
+    const r = await api('setupAdmin', { schoolName: $('#sSchool').value, name: $('#sName').value, position: $('#sPos').value, role: $('#sRole').value, username: $('#sUser').value, password: $('#sPass').value });
+    onLoggedIn(r);
+  });
+}
+
+function renderLogin() {
+  shell(`<div class="center-box card">
+    <h2>ระบบสารบรรณอัจฉริยะ</h2>
+    <p class="muted">${esc(S.settings.schoolName || '')} — เข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลระบบสร้างให้</p>
+    <form id="loginForm">
+      <label class="f">ชื่อผู้ใช้<input id="lUser" autocomplete="username" autocapitalize="none"></label>
+      <label class="f" style="margin-top:8px">รหัสผ่าน<input id="lPass" type="password" autocomplete="current-password"></label>
+      <div class="row" style="margin-top:14px"><button class="btn" type="submit" id="lBtn">เข้าสู่ระบบ</button>
+      <a href="#" id="changeApi" class="muted" style="margin-left:auto">เปลี่ยน URL ระบบ</a></div>
+    </form>
+  </div>`);
+  $('#loginForm').onsubmit = ev => { ev.preventDefault(); withBusy($('#lBtn'), async () => onLoggedIn(await api('login', { username: $('#lUser').value, password: $('#lPass').value }))); };
+  $('#changeApi').onclick = ev => { ev.preventDefault(); store('saraban.api', null); S.api = ''; renderApiSetup(); };
+}
+
+function onLoggedIn(r) {
+  S.token = r.token; S.user = r.user; S.settings = r.settings;
+  store('saraban.token', r.token);
+  startApp(new URLSearchParams(location.search).get('doc'));
+}
+
+function logout(silent) {
+  store('saraban.token', null); S.token = ''; S.user = null;
+  clearInterval(S.pollTimer);
+  if (!silent) renderLogin(); else setTimeout(renderLogin, 0);
+}
+
+/* ---------------- app shell ---------------- */
+function tabsFor(u) {
+  const t = [];
+  if (u.role === 'staff') t.push(['inbox', 'หนังสือแจ้งถึงฉัน']);
+  else t.push(['inbox', 'งานรอฉันดำเนินการ']);
+  if (u.role === 'clerk' || (u.role === 'deputy' && S.settings.hasDeputy)) t.push(['register', 'ลงรับหนังสือ']);
+  t.push(['all', u.role === 'clerk' ? 'ทะเบียนหนังสือรับ' : u.role === 'staff' ? 'หนังสือทั้งหมดของฉัน' : 'หนังสือที่เกี่ยวข้องกับฉัน']);
+  t.push(['profile', 'โปรไฟล์ของฉัน']);
+  if (u.isAdmin) { t.push(['users', 'จัดการผู้ใช้']); t.push(['settings', 'ตั้งค่าระบบ']); }
+  return t;
+}
+
+function startApp(docId) {
+  shell(`<header class="top">
+      <div class="title">ระบบสารบรรณอัจฉริยะ<small>${esc(S.settings.schoolName || '')}</small></div>
+      <div class="spacer"></div>
+      <div class="who"><b>${esc(S.user.name)}</b>${esc(S.user.roleLabel)}${S.user.isAdmin ? ' · ผู้ดูแลระบบ' : ''}</div>
+      <button class="icon-btn" id="bell" title="การแจ้งเตือน">🔔<span id="bellCount"></span></button>
+      <button class="icon-btn" id="logoutBtn">ออกจากระบบ</button>
+    </header>
+    <nav class="tabs" id="tabs"></nav>
+    <main id="view"></main>
+    <div id="notifPanel" class="notif-panel hidden"></div>`);
+  $('#logoutBtn').onclick = () => logout();
+  $('#bell').onclick = toggleNotif;
+  if (!S.docClickBound) S.docClickBound = true, document.addEventListener('click', ev => {
+    const p = $('#notifPanel');
+    if (p && !p.classList.contains('hidden') && !p.contains(ev.target) && !$('#bell').contains(ev.target)) p.classList.add('hidden');
+  });
+  updateBell();
+  pollMe();
+  clearInterval(S.pollTimer);
+  S.pollTimer = setInterval(pollMe, 60000);
+  if (docId) { history.replaceState(null, '', location.pathname); openDoc(docId); }
+  else go('inbox');
+}
+
+function renderTabs() {
+  $('#tabs').innerHTML = tabsFor(S.user).map(([k, label]) =>
+    `<button data-tab="${k}" class="${S.tab === k ? 'active' : ''}">${esc(label)}${k === 'inbox' && S.inboxCount ? `<span class="count">${S.inboxCount}</span>` : ''}</button>`).join('');
+  $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
+}
+
+function go(tab) {
+  S.tab = tab; S.doc = null; renderTabs();
+  const v = $('#view');
+  v.innerHTML = '<div class="card empty">กำลังโหลด...</div>';
+  ({ inbox: () => viewList('inbox'), all: () => viewList('all'), register: viewRegister, profile: viewProfile, users: viewUsers, settings: viewSettings }[tab] || (() => viewList('inbox')))();
+}
+
+async function pollMe() {
+  try { const me = await api('me'); S.unread = me.unread; S.user = me.user; S.settings = me.settings; updateBell(); } catch (e) {}
+}
+function updateBell() { const c = $('#bellCount'); if (c) c.innerHTML = S.unread ? `<span class="badge-dot">${S.unread}</span>` : ''; }
+
+async function toggleNotif() {
+  const p = $('#notifPanel');
+  if (!p.classList.contains('hidden')) return p.classList.add('hidden');
+  p.classList.remove('hidden');
+  p.innerHTML = '<div class="item">กำลังโหลด...</div>';
+  try {
+    const list = await api('listNotifications');
+    p.innerHTML = `<div class="item row" style="cursor:default"><b style="flex:1">การแจ้งเตือน</b><button class="btn sm ghost" id="readAll">อ่านทั้งหมด</button></div>` +
+      (list.length ? list.map(n => `<div class="item ${n.readAt ? '' : 'unread'}" data-id="${esc(n.id)}" data-doc="${esc(n.docId)}"><b>${esc(n.title)}</b>${esc(n.message)}<div class="muted">${esc(fmtTime(n.createdAt))}</div></div>`).join('') : '<div class="item">ยังไม่มีการแจ้งเตือน</div>');
+    $('#readAll').onclick = async () => { S.unread = await api('markRead', { all: true }); updateBell(); p.classList.add('hidden'); };
+    $$('.item[data-id]', p).forEach(el => el.onclick = async () => {
+      p.classList.add('hidden');
+      try { S.unread = await api('markRead', { id: el.dataset.id }); updateBell(); } catch (e) {}
+      if (el.dataset.doc) openDoc(el.dataset.doc);
+    });
+  } catch (e) { p.innerHTML = `<div class="item">${esc(e.message)}</div>`; }
+}
+
+/* ---------------- lists ---------------- */
+function stagePill(d) {
+  const cls = d.stage === 'filed' ? 'ok' : d.stage === 'distributed' ? 'ok' : d.myTurn ? 'warn' : '';
+  return `<span class="pill ${cls}">${esc(d.stageLabel)}</span>`;
+}
+
+async function viewList(box) {
+  const v = $('#view');
+  try {
+    const docs = await api('listDocs', { box });
+    if (box === 'inbox') { S.inboxCount = docs.length; renderTabs(); }
+    const title = box === 'inbox' ? (S.user.role === 'staff' ? 'หนังสือที่แจ้งถึงท่าน รอกดรับทราบ' : 'หนังสือที่รอท่านดำเนินการ') : (S.user.role === 'clerk' ? 'ทะเบียนหนังสือรับ' : 'หนังสือที่เกี่ยวข้องกับท่าน');
+    v.innerHTML = `<div class="card">
+      <div class="row" style="margin-bottom:10px"><h2 style="margin:0;flex:1">${esc(title)} <span class="muted">(${docs.length})</span></h2>
+      <input class="search" id="q" placeholder="ค้นหาเรื่อง / เลขที่ / หน่วยงาน">
+      <button class="btn ghost sm" id="reload">รีเฟรช</button></div>
+      ${docs.length ? `<table class="list"><thead><tr><th>ทะเบียนรับ</th><th>เรื่อง</th><th class="hide-sm">จาก</th><th class="hide-sm">กำหนด</th><th>สถานะ</th></tr></thead><tbody>
+      ${docs.map(d => `<tr class="click" data-id="${esc(d.id)}" data-q="${esc((d.regNo + ' ' + d.subject + ' ' + d.docNo + ' ' + d.fromAgency).toLowerCase())}">
+        <td><b>${esc(d.regNo)}</b><div class="muted">${esc(fmtTime(d.receivedAt))}</div></td>
+        <td>${d.urgency ? `<span class="pill bad">${esc(d.urgency)}</span> ` : ''}${esc(d.subject)}<div class="muted">${esc(d.docNo ? 'ที่ ' + d.docNo : '')}${d.assigneeCount ? ` · รับทราบ ${d.ackCount}/${d.assigneeCount}` : ''}</div></td>
+        <td class="hide-sm">${esc(d.fromAgency)}</td><td class="hide-sm">${esc(d.dueDate)}</td>
+        <td>${stagePill(d)}${d.holderLabel && !d.myTurn ? `<div class="muted">อยู่ที่ ${esc(d.holderLabel)}</div>` : ''}</td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">${box === 'inbox' ? 'ไม่มีหนังสือค้างดำเนินการ' : 'ยังไม่มีหนังสือ'}</div>`}
+    </div>`;
+    $$('tr.click', v).forEach(tr => tr.onclick = () => openDoc(tr.dataset.id));
+    $('#reload').onclick = () => viewList(box);
+    $('#q').oninput = e => { const q = e.target.value.trim().toLowerCase(); $$('tr.click', v).forEach(tr => tr.classList.toggle('hidden', q && !tr.dataset.q.includes(q))); };
+  } catch (e) { v.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+}
+
+/* ---------------- register ---------------- */
+function viewRegister() {
+  S.regFile = null;
+  $('#view').innerHTML = `<div class="card">
+    <h2>ลงรับหนังสือราชการ${S.user.role === 'deputy' ? ' (รองผู้อำนวยการลงรับและเกษียนเอง)' : ''}</h2>
+    <p class="muted">เลือกไฟล์หนังสือ (PDF / JPG / PNG) ระบบจะลองอ่านเลขที่ ลงวันที่ หน่วยงาน และเรื่องให้อัตโนมัติ กรุณาตรวจทานทุกช่องก่อนบันทึก</p>
+    <div class="row"><input type="file" id="regFile" accept="application/pdf,image/png,image/jpeg">
+      <button class="btn ghost sm hidden" id="ocrBtn">อ่านข้อความจากภาพสแกน (OCR)</button><span id="readStatus" class="muted"></span></div>
+    <div class="grid3" style="margin-top:14px">
+      <label class="f">ที่ (เลขที่หนังสือ)<input id="fDocNo"></label>
+      <label class="f">ลงวันที่<input id="fDocDate" placeholder="เช่น 30 พฤศจิกายน 2569"></label>
+      <label class="f">ชั้นความเร็ว<select id="fUrgency"><option value="">ปกติ</option><option>ด่วน</option><option>ด่วนมาก</option><option>ด่วนที่สุด</option></select></label>
+      <label class="f">จาก (หน่วยงาน)<input id="fFrom"></label>
+      <label class="f">เรียน / ถึง<input id="fTo"></label>
+      <label class="f">กำหนดส่ง / วันจัดงาน<input id="fDue" placeholder="ถ้ามี"></label>
+    </div>
+    <label class="f" style="margin-top:10px">เรื่อง<input id="fSubject"></label>
+    <label class="f" style="margin-top:10px">สรุปย่อ / ข้อความที่อ่านได้ (ไม่บังคับ)<textarea id="fSummary" style="min-height:90px"></textarea></label>
+    <div class="row" style="margin-top:14px"><button class="btn" id="regSave">บันทึกลงทะเบียนรับ และไปเกษียนหนังสือ</button></div>
+  </div>`;
+  $('#regFile').onchange = onRegFile;
+  $('#ocrBtn').onclick = e => withBusy(e.target, runOcr);
+  $('#regSave').onclick = e => withBusy(e.target, async () => {
+    const fields = { docNo: $('#fDocNo').value, docDate: $('#fDocDate').value, urgency: $('#fUrgency').value, fromAgency: $('#fFrom').value, toWhom: $('#fTo').value, dueDate: $('#fDue').value, subject: $('#fSubject').value, summary: $('#fSummary').value };
+    if (!fields.subject.trim()) throw new Error('กรุณากรอกเรื่อง');
+    let file = null;
+    if (S.regFile) {
+      if (S.regFile.size > 20 * 1024 * 1024) throw new Error('ไฟล์ใหญ่เกิน 20 MB');
+      file = { name: S.regFile.name, mime: S.regFile.type || 'application/pdf', base64: await fileToBase64(S.regFile) };
+    }
+    $('#regSave').textContent = 'กำลังอัปโหลด...';
+    const r = await api('createDoc', { fields, file });
+    toast('ลงรับแล้ว ทะเบียนรับเลขที่ ' + r.regNo);
+    openDoc(r.id);
+  });
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+}
+
+async function onRegFile(e) {
+  const f = e.target.files[0];
+  S.regFile = f || null;
+  $('#ocrBtn').classList.toggle('hidden', !f);
+  if (!f) return;
+  const st = $('#readStatus');
+  if (!st) return;
+  st.textContent = 'กำลังอ่านข้อความ...';
+  let text = '';
+  try {
+    if (f.type === 'application/pdf' && window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      for (let i = 1; i <= Math.min(pdf.numPages, 2); i++) {
+        const tc = await (await pdf.getPage(i)).getTextContent();
+        let line = '', lastY = null;
+        tc.items.forEach(it => { const y = Math.round(it.transform[5]); if (lastY !== null && Math.abs(y - lastY) > 4) { text += line.trim() + '\n'; line = ''; } line += it.str + (it.hasEOL ? '' : ''); lastY = y; });
+        text += line.trim() + '\n';
+      }
+    }
+  } catch (err) { console.warn(err); }
+  if (!$('#fSubject')) return;
+  if (text.replace(/\s/g, '').length > 40) { applyParsed(parseLetter(text), text); st.textContent = 'อ่านข้อความจากไฟล์แล้ว — กรุณาตรวจทาน'; }
+  else st.textContent = 'ไฟล์นี้ไม่มีข้อความฝังอยู่ (ไฟล์สแกน) กด "อ่านข้อความจากภาพสแกน" หรือกรอกเอง';
+}
+
+async function runOcr() {
+  const f = S.regFile; if (!f) return;
+  const st = $('#readStatus');
+  st.textContent = 'กำลังโหลดตัวอ่าน OCR ภาษาไทย (ครั้งแรกใช้เวลาสักครู่)...';
+  if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  let img;
+  if (f.type === 'application/pdf') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+    const page = await pdf.getPage(1);
+    const vp = page.getViewport({ scale: 2.2 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    img = c;
+  } else img = f;
+  st.textContent = 'กำลังอ่านข้อความจากภาพ...';
+  const r = await Tesseract.recognize(img, 'tha+eng');
+  applyParsed(parseLetter(r.data.text), r.data.text);
+  st.textContent = 'อ่านจากภาพแล้ว — OCR อาจผิดได้ กรุณาตรวจทานทุกช่อง';
+}
+
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('โหลดสคริปต์ไม่สำเร็จ')); document.head.appendChild(s); }); }
+
+function applyParsed(p, raw) {
+  if (!$('#fSubject')) return; // ผู้ใช้ออกจากหน้าลงรับไปแล้ว
+  const set = (id, v) => { if (v && !$(id).value.trim()) $(id).value = v; };
+  set('#fDocNo', p.docNo); set('#fDocDate', p.docDate); set('#fFrom', p.fromAgency); set('#fTo', p.toWhom); set('#fSubject', p.subject); set('#fDue', p.due);
+  if (p.urgency && !$('#fUrgency').value) $('#fUrgency').value = p.urgency;
+  set('#fSummary', p.event ? p.event + '\n\n' + raw.trim().slice(0, 1500) : raw.trim().slice(0, 1500));
+}
+
+/* อ่านข้อมูลหลักจากข้อความหนังสือราชการ (ปรับจากระบบเดิม รองรับเลขแยกช่องว่างจาก OCR) */
+function parseLetter(raw) {
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  const norm = String(raw).replace(/[๐-๙]/g, ch => String(thaiDigits.indexOf(ch))).replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ')
+    .replace(/(25\d) (\d)(?!\d)/g, '$1$2').replace(/(\d{1,2}) ?[.:] ?(\d) (\d) ?น\./g, '$1.$2$3 น.').trim();
+  const M = '(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)';
+  const out = {};
+  const no = norm.match(/ที่\s*([ก-ฮ]{1,6}\s*\d+(?:\s*[.\-]\s*\d+)*(?:\s*\/\s*(?:ว\s*)?\d+)?)/);
+  if (no) out.docNo = no[1].replace(/\s+/g, ' ').replace(/\s*([./-])\s*/g, '$1').trim();
+  const sm = norm.match(/(?:^|\n)\s*เรื่อง\s+([^\n]+)/); if (sm) out.subject = sm[1].trim();
+  const subjIdx = norm.indexOf('เรื่อง');
+  const header = subjIdx > 0 ? norm.slice(0, subjIdx) : norm.slice(0, 450);
+  const dateRx = new RegExp('(\\d{1,2}\\s*' + M + '\\s*(?:พ\\.ศ\\.\\s*)?\\d{4})');
+  const dm = header.match(dateRx) || norm.match(new RegExp('ลงวันที่\\s*' + dateRx.source));
+  if (dm) out.docDate = dm[1].replace(/\s+/g, ' ').trim();
+  const to = norm.match(/(?:^|\n)\s*เรียน\s+([^\n]+)/); if (to) out.toWhom = to[1].trim();
+  const agRx = /(สำนักงานเขตพื้นที่การศึกษา[^\n0-9]{2,45}?\s*เขต\s*\d+|สำนักงานเขตพื้นที่การศึกษา[^\n0-9]{2,45}|สำนักงาน[^\n0-9]{3,50}|กลุ่มเครือข่าย[^\n0-9]{2,40}|กระทรวง[^\n]{3,40}|กรม[^\n]{3,40}|เทศบาล[^\n]{3,40}|องค์การบริหารส่วน[^\n]{3,40}|มหาวิทยาลัย[^\n]{3,40}|วิทยาลัย[^\n]{3,40})/;
+  const ag = header.match(agRx) || norm.match(agRx) || header.match(/(โรงเรียน[^\n0-9]{2,40})/);
+  if (ag) out.fromAgency = ag[1].trim();
+  const dueRx = new RegExp('(?:กำหนดส่ง|ส่ง[^\\n]{0,40}|รายงาน[^\\n]{0,40}|ดำเนินการ[^\\n]{0,35}|ภายใน)วันที่\\s*(\\d{1,2}\\s*' + M + '\\s*(?:พ\\.ศ\\.\\s*)?\\d{4})');
+  const due = norm.match(dueRx);
+  const rel = norm.match(/ภายใน\s*(\d+\s*วัน(?:ทำการ)?)/);
+  const ev = norm.match(new RegExp('(ประชุม|อบรม|สัมมนา|ร่วมงาน|ร่วมกิจกรรม)[\\s\\S]{0,250}?ในวัน\\S{0,12}\\s*(?:ที่\\s*)?(\\d{1,2}\\s*' + M + '\\s*(?:พ\\.ศ\\.\\s*)?\\d{4})(?:\\s*(?:ตั้งแต่\\s*)?เวลา\\s*([\\d.:]+\\s*(?:-\\s*[\\d.:]+\\s*)?น\\.))?(?:\\s*ณ\\s*([^\\n]{3,80}))?'));
+  if (due) out.due = due[1].replace(/\s+/g, ' ').trim();
+  else if (rel) out.due = 'ภายใน ' + rel[1].trim();
+  else if (ev) out.due = ev[2].replace(/\s+/g, ' ').trim();
+  if (ev) out.event = `${ev[1]} วันที่ ${ev[2].replace(/\s+/g, ' ').trim()}${ev[3] ? ' เวลา ' + ev[3].trim() : ''}${ev[4] ? ' ณ ' + ev[4].trim() : ''}`;
+  const urg = norm.match(/ด่วนที่สุด|ด่วนมาก|ด่วน/); if (urg && norm.indexOf(urg[0]) < 200) out.urgency = urg[0];
+  return out;
+}
+
+/* ---------------- document view ---------------- */
+async function openDoc(id) {
+  S.tab = ''; renderTabs();
+  const v = $('#view');
+  v.innerHTML = '<div class="card empty">กำลังเปิดหนังสือ...</div>';
+  try {
+    const d = await api('getDoc', { id });
+    S.doc = d; S.pages = []; S.draft = null;
+    d.layout = Object.assign({}, DEFAULT_LAYOUT, d.layout || {});
+    renderDoc();
+    api('markRead', { docId: id }).then(n => { S.unread = n; updateBell(); }).catch(() => {});
+    loadPages(d);
+  } catch (e) { v.innerHTML = `<div class="card empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn ghost" onclick="go('inbox')">กลับ</button></div></div>`; }
+}
+
+function stepsHtml(d) {
+  const hasDep = S.settings.hasDeputy;
+  const order = ['clerk', 'deputy', 'director', 'returned', 'distributed', 'filed'];
+  const idx = order.indexOf(d.stage);
+  const st = [
+    ['clerk', '① ธุรการเกษียน', d.levels[0], d.originRole === 'deputy'],
+    ['deputy', '② รอง ผอ. เกษียน', d.levels[1], !hasDep && !d.levels[1]],
+    ['director', '③ ผอ. เกษียนสั่งการ', d.levels[2], false],
+    ['returned', 'ส่งกลับแจ้งผู้เกี่ยวข้อง', idx > 3, false],
+    ['filed', 'เก็บเข้าแฟ้ม', d.stage === 'filed', false]
+  ];
+  return `<div class="steps">${st.map(([k, label, done, skip]) => {
+    const now = d.stage === k || (k === 'returned' && d.stage === 'distributed');
+    return `<div class="step ${skip ? 'skip' : done ? 'done' : now ? 'now' : ''}"><b>${label}</b>${skip ? 'ข้ามขั้นตอน' : done ? 'เรียบร้อย' : now ? 'ขั้นตอนปัจจุบัน' : 'รอ'}</div>`;
+  }).join('')}</div>`;
+}
+
+function renderDoc() {
+  const d = S.doc, p = d.permissions;
+  const v = $('#view');
+  v.innerHTML = `<div class="row" style="margin-bottom:10px">
+      <button class="btn ghost sm" id="backBtn">← กลับ</button>
+      <div style="flex:1"><b style="font-size:18px">${esc(d.subject)}</b><div class="muted">ทะเบียนรับ ${esc(d.regNo)} · ${esc(d.stageLabel)}${d.holderLabel ? ' · อยู่ที่ ' + esc(d.holderLabel) : ''}</div></div>
+      <button class="btn ghost sm" id="printBtn">🖨 พิมพ์หนังสือที่เกษียนแล้ว</button>
+    </div>
+    ${stepsHtml(d)}
+    <div class="doc-layout">
+      <div class="viewer" id="viewer"><div class="nofile">${d.hasFile ? 'กำลังโหลดไฟล์หนังสือ...' : 'ไม่มีไฟล์แนบ — คำเกษียนจะพิมพ์เป็น "ใบเกษียนหนังสือ" แยกแผ่น'}</div></div>
+      <div id="side"></div>
+    </div>`;
+  $('#backBtn').onclick = () => go('inbox');
+  $('#printBtn').onclick = () => printDoc();
+  renderSide();
+  if (!d.hasFile) renderSlipInViewer();
+}
+
+function renderSide() {
+  const d = S.doc, p = d.permissions;
+  const side = $('#side');
+  const endorsements = [d.endorse1, d.endorse2, d.endorse3].filter(Boolean);
+  side.innerHTML = `
+    ${p.endorse ? endorsePanelHtml() : ''}
+    ${p.distribute ? distributePanelHtml() : ''}
+    ${p.acknowledge ? `<div class="card"><h2>รับทราบหนังสือ</h2><p class="muted">กดเพื่อยืนยันว่าท่านได้รับทราบและจะดำเนินการตามคำสั่ง</p><button class="btn ok" id="ackBtn">✓ รับทราบ</button></div>` : ''}
+    ${p.file ? `<div class="card"><h2>ปิดงาน</h2><p class="muted">เมื่อแจ้งผู้เกี่ยวข้องครบแล้ว เก็บหนังสือเข้าแฟ้ม</p><button class="btn ghost" id="fileBtn">เก็บเข้าแฟ้ม</button></div>` : ''}
+    <div class="card"><h2>รายละเอียดหนังสือ</h2>
+      <div class="kv">
+        <div>ที่</div><div>${esc(d.docNo || '-')}</div>
+        <div>ลงวันที่</div><div>${esc(d.docDate || '-')}</div>
+        <div>จาก</div><div>${esc(d.fromAgency || '-')}</div>
+        <div>เรียน</div><div>${esc(d.toWhom || '-')}</div>
+        <div>ชั้นความเร็ว</div><div>${esc(d.urgency || 'ปกติ')}</div>
+        <div>กำหนด</div><div>${esc(d.dueDate || '-')}</div>
+        <div>ลงรับโดย</div><div>${esc(d.createdByName)} (${esc(fmtTime(d.receivedAt))})</div>
+      </div>
+      ${d.summary ? `<details style="margin-top:10px"><summary class="muted">สรุปย่อ / ข้อความในหนังสือ</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${esc(d.summary)}</div></details>` : ''}
+      ${p.edit ? `<div style="margin-top:10px"><button class="btn ghost sm" id="editBtn">แก้ไขรายละเอียด</button></div>` : ''}
+    </div>
+    ${endorsements.length ? `<div class="card"><h2>คำเกษียน</h2>${endorsements.map(e => `<div class="endorse-show"><div class="h">${CIRCLED[e.level]} ${esc(LEVEL_LABEL[e.level])} — ${esc(e.name)}</div>${esc(e.text)}<div class="muted" style="margin-top:4px">${esc(e.position)} · ${esc(e.date)}</div></div>`).join('')}
+      ${p.layout && d.hasFile ? '<p class="muted">ลากกรอบคำเกษียนบนหน้าหนังสือเพื่อย้ายตำแหน่ง แล้วกด "บันทึกตำแหน่ง"</p><button class="btn ghost sm" id="saveLayoutBtn">บันทึกตำแหน่งคำเกษียน</button> <button class="btn ghost sm" id="resetLayoutBtn">คืนตำแหน่งเริ่มต้น</button>' : ''}</div>` : ''}
+    ${d.assignees && d.assignees.length ? `<div class="card"><h2>ผู้รับแจ้ง (${d.ackCount}/${d.assignees.length} รับทราบ)</h2>
+      <table class="list">${d.assignees.map(a => `<tr><td>${esc(a.name)}<div class="muted">${esc(a.position || '')}</div></td><td>${a.ackAt ? `<span class="pill ok">รับทราบ ${esc(fmtTime(a.ackAt))}</span>` : '<span class="pill warn">ยังไม่รับทราบ</span>'}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="card"><h2>ประวัติการเดินหนังสือ</h2><ul class="timeline">${(d.history || []).slice().reverse().map(h => `<li>${esc(h.text)}<div class="t">${esc(h.name)} (${esc(ROLE_LABEL[h.role] || '')}) · ${esc(fmtTime(h.at))}</div></li>`).join('')}</ul></div>`;
+
+  if (p.endorse) bindEndorsePanel();
+  if (p.distribute) bindDistributePanel();
+  const ack = $('#ackBtn'); if (ack) ack.onclick = e => withBusy(e.target, async () => { await api('acknowledge', { id: d.id }); toast('บันทึกการรับทราบแล้ว'); openDoc(d.id); });
+  const fb = $('#fileBtn'); if (fb) fb.onclick = e => withBusy(e.target, async () => { if (!confirm('เก็บหนังสือฉบับนี้เข้าแฟ้ม?')) return; await api('fileDoc', { id: d.id }); toast('เก็บเข้าแฟ้มแล้ว'); openDoc(d.id); });
+  const eb = $('#editBtn'); if (eb) eb.onclick = openEditModal;
+  const sl = $('#saveLayoutBtn'); if (sl) sl.onclick = e => withBusy(e.target, async () => { await api('saveLayout', { id: d.id, layout: d.layout }); toast('บันทึกตำแหน่งแล้ว'); });
+  const rl = $('#resetLayoutBtn'); if (rl) rl.onclick = () => { d.layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT)); drawOverlays(); };
+}
+
+function endorsePanelHtml() {
+  const lvl = S.doc.permissions.level;
+  const next = lvl === 1 ? (S.settings.hasDeputy ? 'รองผู้อำนวยการ' : 'ผู้อำนวยการ') : lvl === 2 ? 'ผู้อำนวยการ' : (S.settings.hasDeputy ? 'รองผู้อำนวยการ' : 'เจ้าหน้าที่ธุรการ') + ' เพื่อแจ้งผู้เกี่ยวข้อง';
+  return `<div class="card" style="border-color:var(--brand)"><h2>${CIRCLED[lvl]} เกษียนหนังสือ (${esc(LEVEL_LABEL[lvl])})</h2>
+    <label class="f">${lvl === 3 ? 'ลักษณะคำวินิจฉัยสั่งการ' : 'แบบข้อความ'}<select id="eTpl"><option value="">— เลือกแบบข้อความ —</option>${TEMPLATES[lvl].map((t, i) => `<option value="${i}">${esc(t.label)}</option>`).join('')}</select></label>
+    <label class="f" style="margin-top:8px">ข้อความเกษียน (แก้ไขได้ — เติมช่อง ...... ให้ครบก่อนส่ง)<textarea id="eText"></textarea></label>
+    <div class="grid2" style="margin-top:8px"><label class="f">วันที่เกษียน<input id="eDate" value="${esc(thaiDateStr(new Date()))}"></label>
+      <div><label class="chk" style="margin-top:22px"><input type="checkbox" id="eSig" ${S.user.signature ? 'checked' : 'disabled'}> แนบลายเซ็นดิจิทัล</label>${S.user.signature ? '' : '<div class="muted">ยังไม่มีลายเซ็น — เพิ่มได้ที่ "โปรไฟล์ของฉัน"</div>'}</div></div>
+    <p class="muted">กรอบสีเหลืองบนหน้าหนังสือคือตัวอย่างคำเกษียนของท่าน ลากย้ายตำแหน่งได้</p>
+    <button class="btn" id="eSend">บันทึกเกษียน และส่งต่อ${esc(next)} →</button></div>`;
+}
+
+function bindEndorsePanel() {
+  const d = S.doc, lvl = d.permissions.level;
+  const sync = () => { S.draft = { level: lvl, text: $('#eText').value, name: S.user.name, position: S.user.position || S.user.roleLabel, date: $('#eDate').value, signature: $('#eSig').checked ? S.user.signature : '' }; drawOverlays(); };
+  $('#eTpl').onchange = e => { if (e.target.value === '') return; const t = TEMPLATES[lvl][+e.target.value]; if ($('#eText').value.trim() && !confirm('แทนที่ข้อความที่พิมพ์ไว้?')) return; $('#eText').value = t.text(d); sync(); };
+  ['#eText', '#eDate'].forEach(s => $(s).oninput = sync);
+  $('#eSig').onchange = sync;
+  if (!$('#eText').value) { $('#eText').value = TEMPLATES[lvl][0].text(d); }
+  sync();
+  $('#eSend').onclick = e => withBusy(e.target, async () => {
+    const text = $('#eText').value.trim();
+    if (!text) throw new Error('กรุณาพิมพ์ข้อความเกษียน');
+    if (/\.{6,}/.test(text) && !confirm('ข้อความยังมีช่อง ...... ที่ยังไม่ได้เติม ต้องการส่งต่อเลยหรือไม่?')) return;
+    if (d.hasFile) await api('saveLayout', { id: d.id, layout: d.layout });
+    const r = await api('endorse', { id: d.id, text, date: $('#eDate').value, option: $('#eTpl').value, useSignature: $('#eSig').checked });
+    const names = (r.notified || []).map(n => n.name).join(', ');
+    toast('เกษียนแล้ว' + (names ? ' — แจ้งเตือน ' + names : ''));
+    S.draft = null;
+    openDoc(d.id);
+  });
+}
+
+function distributePanelHtml() {
+  return `<div class="card" style="border-color:var(--ok)"><h2>แจ้งผู้ที่เกี่ยวข้อง</h2>
+    <p class="muted">ผู้อำนวยการเกษียนสั่งการแล้ว เลือกบุคลากรที่ต้องรับทราบ/ดำเนินการ ระบบจะแจ้งในระบบ${S.settings.emailEnabled ? ', อีเมล' : ''}${S.settings.lineEnabled ? ', LINE' : ''}${S.settings.telegramEnabled ? ', Telegram' : ''} ตามที่แต่ละคนผูกไว้</p>
+    <div id="distUsers" class="muted">กำลังโหลดรายชื่อ...</div>
+    <label class="f" style="margin-top:8px">หมายเหตุถึงผู้รับแจ้ง (ไม่บังคับ)<input id="distNote"></label>
+    <label class="chk"><input type="checkbox" id="distEndorsers" checked> แจ้งผู้เกษียนหนังสือฉบับนี้ทุกคนด้วย</label>
+    <button class="btn ok" id="distSend">ส่งแจ้งเตือน</button></div>`;
+}
+
+async function bindDistributePanel() {
+  const d = S.doc;
+  try {
+    if (!S.users) S.users = await api('listUsers');
+    const already = new Set((d.assignees || []).map(a => a.userId));
+    const list = S.users.filter(u => u.active !== false && u.id !== S.user.id);
+    $('#distUsers').innerHTML = `<div class="row" style="margin-bottom:4px"><input class="search" id="distQ" placeholder="ค้นหาชื่อ" style="min-width:0;flex:1"><button class="btn sm ghost" id="distAll">เลือกทั้งหมด</button></div>
+      <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">${list.map(u => `<label class="chk" data-n="${esc(u.name.toLowerCase())}"><input type="checkbox" value="${esc(u.id)}" ${already.has(u.id) ? 'checked' : ''}> ${esc(u.name)} <span class="muted">${esc(u.position || ROLE_LABEL[u.role])}</span></label>`).join('')}</div>`;
+    $('#distQ').oninput = e => { const q = e.target.value.trim().toLowerCase(); $$('#distUsers label.chk').forEach(l => l.classList.toggle('hidden', q && !l.dataset.n.includes(q))); };
+    $('#distAll').onclick = () => $$('#distUsers input[type=checkbox]').forEach(c => { if (!c.closest('label').classList.contains('hidden')) c.checked = true; });
+  } catch (e) { $('#distUsers').textContent = e.message; }
+  $('#distSend').onclick = e => withBusy(e.target, async () => {
+    const ids = $$('#distUsers input[type=checkbox]:checked').map(c => c.value);
+    if (!ids.length) throw new Error('กรุณาเลือกผู้รับแจ้งอย่างน้อย 1 คน');
+    const r = await api('distribute', { id: d.id, userIds: ids, note: $('#distNote').value, notifyEndorsers: $('#distEndorsers').checked });
+    const ch = (r.notified || []).map(n => n.name + ([n.email === 'ok' && 'อีเมล', n.line === 'ok' && 'LINE', n.telegram === 'ok' && 'Telegram'].filter(Boolean).length ? ' (' + [n.email === 'ok' && 'อีเมล', n.line === 'ok' && 'LINE', n.telegram === 'ok' && 'Telegram'].filter(Boolean).join(', ') + ')' : '')).join(', ');
+    toast('แจ้งแล้ว: ' + ch);
+    openDoc(d.id);
+  });
+}
+
+function openEditModal() {
+  const d = S.doc;
+  const f = [['docNo', 'ที่'], ['docDate', 'ลงวันที่'], ['fromAgency', 'จาก'], ['toWhom', 'เรียน'], ['subject', 'เรื่อง'], ['urgency', 'ชั้นความเร็ว'], ['dueDate', 'กำหนดส่ง / วันจัดงาน']];
+  const m = modal(`<h2>แก้ไขรายละเอียดหนังสือ</h2>${f.map(([k, l]) => `<label class="f" style="margin-top:6px">${l}<input data-k="${k}" value="${esc(d[k] || '')}"></label>`).join('')}
+    <label class="f" style="margin-top:6px">สรุปย่อ<textarea data-k="summary">${esc(d.summary || '')}</textarea></label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="mSave">บันทึก</button><button class="btn ghost" id="mCancel">ยกเลิก</button></div>`);
+  $('#mCancel', m).onclick = () => m.remove();
+  $('#mSave', m).onclick = e => withBusy(e.target, async () => {
+    const fields = {}; $$('[data-k]', m).forEach(i => fields[i.dataset.k] = i.value);
+    await api('updateDoc', { id: d.id, fields }); m.remove(); toast('บันทึกแล้ว'); openDoc(d.id);
+  });
+}
+
+function modal(html) {
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal">${html}</div>`;
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  document.body.appendChild(bg);
+  return bg;
+}
+
+/* ---------------- page rendering & endorsement boxes ---------------- */
+async function loadPages(d) {
+  if (!d.hasFile) return;
+  const viewer = $('#viewer');
+  try {
+    const f = await api('getFile', { id: d.id });
+    if (!f || S.doc !== d) return;
+    const bytes = Uint8Array.from(atob(f.base64), c => c.charCodeAt(0));
+    const pages = [];
+    if (f.mime === 'application/pdf') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) {
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale: 2 });
+        const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        pages.push({ src: c.toDataURL('image/jpeg', 0.9), w: vp.width, h: vp.height });
+      }
+    } else {
+      const url = URL.createObjectURL(new Blob([bytes], { type: f.mime }));
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      pages.push({ src: url, w: img.naturalWidth, h: img.naturalHeight });
+    }
+    if (S.doc !== d) return;
+    S.pages = pages;
+    viewer.innerHTML = S.pages.map((p, i) => `<div class="page" data-page="${i + 1}" style="aspect-ratio:${p.w}/${p.h}"><img class="pg" src="${p.src}" alt="หน้า ${i + 1}"></div><div class="page-label">หน้า ${i + 1}/${S.pages.length}</div>`).join('');
+    drawOverlays();
+    new ResizeObserver(() => drawOverlays()).observe(viewer);
+  } catch (e) { viewer.innerHTML = `<div class="nofile">เปิดไฟล์ไม่สำเร็จ: ${esc(e.message)}</div>`; }
+}
+
+function endorseForLevel(l) {
+  const d = S.doc;
+  if (S.draft && S.draft.level === l) return Object.assign({ draft: true }, S.draft);
+  return d['endorse' + l];
+}
+
+function boxHtml(e, lay, pageWidthPx) {
+  return `<div class="num">${CIRCLED[e.level]}</div><div class="txt">${esc(e.text)}</div>
+    ${e.signature ? `<div class="sig"><img src="${esc(e.signature)}" alt="ลายเซ็น"></div>` : '<div class="sig" style="height:1.6em"></div>'}
+    <div class="who">(${esc(e.name)})<br>${esc(e.position)}<br>${esc(e.date)}</div>`;
+}
+
+function drawOverlays() {
+  const d = S.doc; if (!d) return;
+  if (!d.hasFile) return renderSlipInViewer();
+  $$('#viewer .ebox').forEach(b => b.remove());
+  const canMove = d.permissions.layout;
+  [1, 2, 3].forEach(l => {
+    const e = endorseForLevel(l); if (!e) return;
+    const lay = d.layout[l] || DEFAULT_LAYOUT[l];
+    const pageEl = $(`#viewer .page[data-page="${Math.min(lay.page, S.pages.length)}"]`); if (!pageEl) return;
+    const W = pageEl.clientWidth, H = pageEl.clientHeight;
+    const box = document.createElement('div');
+    box.className = 'ebox' + (canMove ? ' editable' : '') + (e.draft ? ' draft' : '');
+    box.style.left = lay.x * W + 'px'; box.style.top = lay.y * H + 'px'; box.style.width = lay.w * W + 'px';
+    box.style.fontSize = (lay.fs || 16) * W / 794 + 'px';
+    box.innerHTML = boxHtml(e, lay, W) + (canMove ? `<div class="tools"><button data-a="fs-">ก-</button><button data-a="fs+">ก+</button><button data-a="w-">แคบ</button><button data-a="w+">กว้าง</button>${S.pages.length > 1 ? '<button data-a="pg">ย้ายหน้า</button>' : ''}</div>` : '');
+    pageEl.appendChild(box);
+    if (canMove) enableDrag(box, l, pageEl);
+  });
+}
+
+function enableDrag(box, l, pageEl) {
+  const d = S.doc;
+  $$('.tools button', box).forEach(b => b.onpointerdown = ev => ev.stopPropagation());
+  $$('.tools button', box).forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const lay = d.layout[l] = Object.assign({}, DEFAULT_LAYOUT[l], d.layout[l]);
+    const a = b.dataset.a;
+    if (a === 'fs-') lay.fs = Math.max(8, lay.fs - 1);
+    if (a === 'fs+') lay.fs = Math.min(28, lay.fs + 1);
+    if (a === 'w-') lay.w = Math.max(0.15, +(lay.w - 0.04).toFixed(2));
+    if (a === 'w+') lay.w = Math.min(0.9, +(lay.w + 0.04).toFixed(2));
+    if (a === 'pg') { lay.page = lay.page >= S.pages.length ? 1 : lay.page + 1; lay.y = 0.05; }
+    drawOverlays();
+  });
+  box.onpointerdown = ev => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    box.setPointerCapture(ev.pointerId);
+    box.classList.add('active');
+    const W = pageEl.clientWidth, H = pageEl.clientHeight;
+    const sx = ev.clientX, sy = ev.clientY, ox = box.offsetLeft, oy = box.offsetTop;
+    box.onpointermove = mv => {
+      const nx = Math.max(0, Math.min(W - 20, ox + mv.clientX - sx));
+      const ny = Math.max(0, Math.min(H - 20, oy + mv.clientY - sy));
+      box.style.left = nx + 'px'; box.style.top = ny + 'px';
+    };
+    box.onpointerup = () => {
+      box.onpointermove = null; box.classList.remove('active');
+      const lay = d.layout[l] = Object.assign({}, DEFAULT_LAYOUT[l], d.layout[l]);
+      lay.x = +(box.offsetLeft / W).toFixed(4); lay.y = +(box.offsetTop / H).toFixed(4);
+    };
+  };
+}
+
+function slipHtml(forPrint) {
+  const d = S.doc;
+  const items = [1, 2, 3].map(endorseForLevel).filter(Boolean);
+  return `<div class="slip" style="${forPrint ? '' : 'padding:24px;font-size:15px;background:#fff;border-radius:8px'}">
+    <div style="text-align:center;font-weight:700;font-size:1.15em">ใบเกษียนหนังสือ</div>
+    <div style="text-align:center">${esc(S.settings.schoolName || '')}</div>
+    <div style="margin:10px 0 14px;line-height:1.6">ทะเบียนรับเลขที่ ${esc(d.regNo)}${d.docNo ? ` &nbsp; ที่ ${esc(d.docNo)}` : ''}${d.docDate ? ` &nbsp; ลงวันที่ ${esc(d.docDate)}` : ''}<br>จาก ${esc(d.fromAgency || '-')}<br>เรื่อง ${esc(d.subject)}</div>
+    ${items.length ? items.map(e => `<div style="border-top:1px solid #ccc;padding:10px 0;color:#0d2a8a"><b>${CIRCLED[e.level]}</b> <span style="white-space:pre-wrap">${esc(e.text)}</span>
+      <div style="text-align:center;margin-top:6px">${e.signature ? `<img src="${esc(e.signature)}" style="max-height:52px"><br>` : '<br>'}(${esc(e.name)})<br>${esc(e.position)}<br>${esc(e.date)}</div></div>`).join('') : '<div class="muted">ยังไม่มีคำเกษียน</div>'}
+  </div>`;
+}
+
+function renderSlipInViewer() { const v = $('#viewer'); if (v) v.innerHTML = slipHtml(false); }
+
+async function printDoc() {
+  const d = S.doc;
+  const area = $('#printArea');
+  if (d.hasFile && !S.pages.length) return toast('กำลังโหลดไฟล์หนังสือ กรุณารอสักครู่แล้วกดพิมพ์อีกครั้ง', true);
+  if (!d.hasFile) {
+    area.innerHTML = `<div class="ppage">${slipHtml(true)}</div>`;
+  } else {
+    const MMW = 210, MMH = 297;
+    area.innerHTML = S.pages.map((p, i) => {
+      // ภาพหน้าหนังสือวางเต็ม A4 (contain) — คำนวณพื้นที่จริงของภาพบนกระดาษ
+      const scale = Math.min(MMW / p.w, MMH / p.h);
+      const iw = p.w * scale, ih = p.h * scale, ox = (MMW - iw) / 2, oy = (MMH - ih) / 2;
+      const boxes = [1, 2, 3].map(l => {
+        const e = endorseForLevel(l); if (!e) return '';
+        const lay = Object.assign({}, DEFAULT_LAYOUT[l], d.layout[l]);
+        if (Math.min(lay.page, S.pages.length) !== i + 1) return '';
+        const fsMm = (lay.fs || 16) * iw / 794;
+        return `<div class="ebox" style="left:${ox + lay.x * iw}mm;top:${oy + lay.y * ih}mm;width:${lay.w * iw}mm;font-size:${fsMm}mm">${boxHtml(e, lay, 1)}</div>`;
+      }).join('');
+      return `<div class="ppage"><img class="pg" src="${p.src}">${boxes}</div>`;
+    }).join('');
+  }
+  await Promise.all($$('img', area).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+  window.print();
+}
+
+/* ---------------- profile ---------------- */
+function viewProfile() {
+  const u = S.user, st = S.settings;
+  $('#view').innerHTML = `<div class="grid2">
+    <div class="card"><h2>ข้อมูลของฉัน</h2>
+      <div class="kv"><div>ชื่อ</div><div>${esc(u.name)}</div><div>ชื่อผู้ใช้</div><div>${esc(u.username)}</div><div>บทบาท</div><div>${esc(u.roleLabel)}${u.isAdmin ? ' · ผู้ดูแลระบบ' : ''}</div></div>
+      <label class="f" style="margin-top:10px">ตำแหน่ง (แสดงใต้ลายเซ็นในคำเกษียน)<input id="pPos" value="${esc(u.position || '')}"></label>
+      <label class="f" style="margin-top:8px">อีเมลสำหรับรับแจ้งเตือน<input id="pEmail" type="email" value="${esc(u.email || '')}"></label>
+      <div class="row" style="margin-top:10px"><button class="btn" id="pSave">บันทึก</button></div>
+      <h3>เปลี่ยนรหัสผ่าน</h3>
+      <div class="grid2"><label class="f">รหัสผ่านเดิม<input id="pOld" type="password" autocomplete="current-password"></label><label class="f">รหัสผ่านใหม่<input id="pNew" type="password" autocomplete="new-password"></label></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="pPass">เปลี่ยนรหัสผ่าน</button></div>
+    </div>
+    <div class="card"><h2>ลายเซ็นดิจิทัล</h2>
+      ${u.role === 'staff' ? '<p class="muted">ครู/บุคลากรไม่ต้องใช้ลายเซ็นในคำเกษียน</p>' : ''}
+      <div id="sigNow">${u.signature ? `<img class="sig-preview" src="${esc(u.signature)}">` : '<span class="muted">ยังไม่มีลายเซ็น</span>'}</div>
+      <p class="muted">วาดลายเซ็นในกรอบด้านล่าง หรืออัปโหลดภาพลายเซ็นพื้นขาว</p>
+      <canvas class="sigpad" id="sigPad"></canvas>
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="sigClear">ล้าง</button>
+        <label class="btn ghost sm">อัปโหลดภาพ<input type="file" id="sigFile" accept="image/png,image/jpeg" class="hidden"></label>
+        <button class="btn sm" id="sigSave">บันทึกลายเซ็น</button>${u.signature ? '<button class="btn bad sm" id="sigDel">ลบลายเซ็น</button>' : ''}</div>
+    </div>
+    <div class="card"><h2>ช่องทางรับการแจ้งเตือน</h2>
+      <p class="muted">การแจ้งเตือนในระบบ (กระดิ่ง 🔔) ใช้ได้ทุกคน ช่องทางอื่นต้องผูกบัญชีก่อน</p>
+      <div class="kv">
+        <div>อีเมล</div><div>${st.emailEnabled ? (u.email ? '<span class="pill ok">พร้อมใช้</span>' : '<span class="pill warn">ยังไม่กรอกอีเมล</span>') : '<span class="pill">ผู้ดูแลยังไม่เปิดใช้</span>'}</div>
+        <div>LINE</div><div>${st.lineEnabled ? (u.lineBound ? '<span class="pill ok">ผูกแล้ว</span> <button class="btn sm bad" data-unbind="line">ยกเลิก</button>' : '<span class="pill warn">ยังไม่ผูก</span>') : '<span class="pill">ผู้ดูแลยังไม่เปิดใช้</span>'}</div>
+        <div>Telegram</div><div>${st.telegramEnabled ? (u.telegramBound ? '<span class="pill ok">ผูกแล้ว</span> <button class="btn sm bad" data-unbind="telegram">ยกเลิก</button>' : '<span class="pill warn">ยังไม่ผูก</span>') : '<span class="pill">ผู้ดูแลยังไม่เปิดใช้</span>'}</div>
+      </div>
+      ${(st.lineEnabled && !u.lineBound) || (st.telegramEnabled && !u.telegramBound) ? '<div class="row" style="margin-top:10px"><button class="btn ghost" id="bindBtn">ขอรหัสผูกบัญชี LINE / Telegram</button></div><div id="bindBox"></div>' : ''}
+      <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="testBtn">ส่งข้อความทดสอบถึงตัวเอง</button></div>
+    </div>
+  </div>`;
+  $('#pSave').onclick = e => withBusy(e.target, async () => { S.user = await api('saveProfile', { position: $('#pPos').value, email: $('#pEmail').value }); toast('บันทึกแล้ว'); });
+  $('#pPass').onclick = e => withBusy(e.target, async () => { await api('changePassword', { oldPassword: $('#pOld').value, newPassword: $('#pNew').value }); toast('เปลี่ยนรหัสผ่านแล้ว'); $('#pOld').value = $('#pNew').value = ''; });
+  $('#testBtn').onclick = e => withBusy(e.target, async () => {
+    const r = (await api('testNotify'))[0] || {};
+    toast('ส่งแล้ว — ในระบบ ✓' + (r.email ? ' · อีเมล: ' + r.email : '') + (r.line ? ' · LINE: ' + r.line : '') + (r.telegram ? ' · Telegram: ' + r.telegram : ''));
+    pollMe();
+  });
+  $$('[data-unbind]').forEach(b => b.onclick = e => withBusy(e.target, async () => { S.user = await api('unbind', { channel: b.dataset.unbind }); viewProfile(); }));
+  const bb = $('#bindBtn');
+  if (bb) bb.onclick = e => withBusy(e.target, async () => {
+    const r = await api('newBindCode');
+    $('#bindBox').innerHTML = `<div class="card" style="margin-top:10px;background:var(--brand-2)">
+      <div style="font-size:28px;font-weight:700;letter-spacing:4px">${esc(r.code)}</div><div class="muted">รหัสใช้ได้ 30 นาที</div>
+      ${st.lineEnabled && !u.lineBound ? `<h3>LINE</h3><ol><li>เพิ่มเพื่อน LINE Official Account ของโรงเรียน${r.lineOaId ? ` (<b>${esc(r.lineOaId)}</b>)` : ''}</li><li>พิมพ์รหัส <b>${esc(r.code)}</b> ส่งในแชต — ระบบจะตอบกลับว่าผูกบัญชีแล้ว</li></ol>` : ''}
+      ${st.telegramEnabled && !u.telegramBound ? `<h3>Telegram</h3><ol><li>${r.telegramBotName ? `เปิด <a target="_blank" rel="noopener" href="https://t.me/${encodeURIComponent(r.telegramBotName.replace(/^@/, ''))}?start=${esc(r.code)}">t.me/${esc(r.telegramBotName.replace(/^@/, ''))}</a> แล้วกด Start` : 'ค้นหาบอท Telegram ของโรงเรียน แล้วส่งข้อความ'} <b>/start ${esc(r.code)}</b></li><li>กลับมากดปุ่มด้านล่าง</li></ol><button class="btn sm" id="tgCheck">ตรวจสอบการผูก Telegram</button>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="bindDone">ผูกเสร็จแล้ว รีเฟรช</button></div></div>`;
+    const tg = $('#tgCheck');
+    if (tg) tg.onclick = ev => withBusy(ev.target, async () => { const x = await api('checkTelegramBind'); if (x.bound) { toast('ผูก Telegram แล้ว'); await pollMe(); viewProfile(); } else toast('ยังไม่พบข้อความรหัสในบอท กรุณาส่ง /start ' + r.code + ' แล้วลองใหม่', true); });
+    $('#bindDone').onclick = async () => { await pollMe(); viewProfile(); };
+  });
+  setupSigPad();
+}
+
+function setupSigPad() {
+  const c = $('#sigPad'); if (!c) return;
+  const ratio = window.devicePixelRatio || 1;
+  c.width = c.clientWidth * ratio; c.height = c.clientHeight * ratio;
+  const ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d2a8a';
+  let drawing = false, dirty = false, uploaded = null;
+  const pos = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  c.onpointerdown = e => { drawing = true; dirty = true; uploaded = null; c.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); };
+  c.onpointermove = e => { if (!drawing) return; ctx.lineTo(...pos(e)); ctx.stroke(); };
+  c.onpointerup = () => { drawing = false; };
+  $('#sigClear').onclick = () => { ctx.clearRect(0, 0, c.width, c.height); dirty = false; uploaded = null; };
+  $('#sigFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = URL.createObjectURL(f); });
+    ctx.clearRect(0, 0, c.width, c.height);
+    const s = Math.min(c.clientWidth / img.width, c.clientHeight / img.height);
+    ctx.drawImage(img, (c.clientWidth - img.width * s) / 2, (c.clientHeight - img.height * s) / 2, img.width * s, img.height * s);
+    dirty = true; uploaded = true;
+  };
+  $('#sigSave').onclick = e => withBusy(e.target, async () => {
+    if (!dirty) throw new Error('กรุณาวาดหรืออัปโหลดลายเซ็นก่อน');
+    const data = trimSignature(c, !!uploaded);
+    S.user = await api('saveProfile', { signature: data });
+    toast('บันทึกลายเซ็นแล้ว'); viewProfile();
+  });
+  const del = $('#sigDel'); if (del) del.onclick = e => withBusy(e.target, async () => { if (!confirm('ลบลายเซ็น?')) return; S.user = await api('saveProfile', { signature: '' }); viewProfile(); });
+}
+
+/* ครอปพื้นที่ว่าง ทำพื้นขาวให้โปร่งใส และย่อขนาดให้เล็กพอเก็บในชีต */
+function trimSignature(c, whiteToAlpha) {
+  const ctx = c.getContext('2d');
+  const { width: W, height: H } = c;
+  const img = ctx.getImageData(0, 0, W, H), px = img.data;
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (whiteToAlpha && px[i] > 215 && px[i + 1] > 215 && px[i + 2] > 215) px[i + 3] = 0;
+    if (px[i + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 <= x0 || y1 <= y0) throw new Error('ไม่พบลายเส้นลายเซ็น');
+  ctx.putImageData(img, 0, 0);
+  const pad = 6, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+  const s = Math.min(1, 360 / w, 130 / h);
+  const out = document.createElement('canvas'); out.width = Math.round(w * s); out.height = Math.round(h * s);
+  out.getContext('2d').drawImage(c, x0 - pad, y0 - pad, w, h, 0, 0, out.width, out.height);
+  let data = out.toDataURL('image/png');
+  if (data.length > 47000) {
+    const o2 = document.createElement('canvas'); o2.width = Math.round(out.width * 0.7); o2.height = Math.round(out.height * 0.7);
+    o2.getContext('2d').drawImage(out, 0, 0, o2.width, o2.height); data = o2.toDataURL('image/png');
+  }
+  return data;
+}
+
+/* ---------------- admin ---------------- */
+function roleOptions(sel) { return Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join(''); }
+
+async function viewUsers() {
+  const v = $('#view');
+  try {
+    const users = await api('listUsers'); S.users = users;
+    const count = r => users.filter(u => u.role === r && u.active).length;
+    const warn = [];
+    if (!count('clerk')) warn.push('ยังไม่มีเจ้าหน้าที่ธุรการ');
+    if (!count('director')) warn.push('ยังไม่มีผู้อำนวยการ');
+    if (S.settings.hasDeputy && !count('deputy')) warn.push('ตั้งค่าว่ามีรอง ผอ. แต่ยังไม่มีบัญชีรอง ผอ. (หนังสือจะส่งกลับธุรการแทน)');
+    v.innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;flex:1">ผู้ใช้ระบบ (${users.length})</h2><button class="btn" id="addUser">+ เพิ่มผู้ใช้</button></div>
+      ${warn.map(w => `<div class="pill warn" style="margin:0 6px 8px 0">${esc(w)}</div>`).join('')}
+      <table class="list"><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาท</th><th class="hide-sm">ช่องทางแจ้งเตือน</th><th>สถานะ</th></tr></thead><tbody>
+      ${users.map(u => `<tr class="click" data-id="${esc(u.id)}"><td><b>${esc(u.name)}</b><div class="muted">${esc(u.position || '')}</div></td><td>${esc(u.username)}</td><td>${esc(ROLE_LABEL[u.role])}${u.isAdmin ? '<div class="muted">ผู้ดูแลระบบ</div>' : ''}</td>
+        <td class="hide-sm">${[u.email && 'อีเมล', u.lineBound && 'LINE', u.telegramBound && 'Telegram'].filter(Boolean).join(', ') || '<span class="muted">ในระบบเท่านั้น</span>'}</td>
+        <td>${u.active ? '<span class="pill ok">ใช้งาน</span>' : '<span class="pill bad">ระงับ</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    $('#addUser').onclick = () => userModal(null);
+    $$('tr.click', v).forEach(tr => tr.onclick = () => userModal(users.find(u => u.id === tr.dataset.id)));
+  } catch (e) { v.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+}
+
+function userModal(u) {
+  const m = modal(`<h2>${u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}</h2>
+    <label class="f">ชื่อ-สกุล<input id="uName" value="${esc(u?.name || '')}"></label>
+    <label class="f" style="margin-top:6px">ตำแหน่ง<input id="uPos" value="${esc(u?.position || '')}" placeholder="เช่น ครู คศ.2 / รองผู้อำนวยการโรงเรียน"></label>
+    <div class="grid2" style="margin-top:6px"><label class="f">บทบาท<select id="uRole">${roleOptions(u?.role || 'staff')}</select></label>
+    <label class="f">อีเมล<input id="uEmail" type="email" value="${esc(u?.email || '')}"></label></div>
+    <div class="grid2" style="margin-top:6px"><label class="f">ชื่อผู้ใช้<input id="uUser" value="${esc(u?.username || '')}" autocapitalize="none"></label>
+    <label class="f">${u ? 'ตั้งรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่านเริ่มต้น'}<input id="uPass" type="text" autocomplete="off"></label></div>
+    <label class="chk"><input type="checkbox" id="uAdmin" ${u?.isAdmin ? 'checked' : ''}> เป็นผู้ดูแลระบบ (จัดการผู้ใช้และตั้งค่า)</label>
+    <label class="chk"><input type="checkbox" id="uActive" ${!u || u.active ? 'checked' : ''}> เปิดใช้งานบัญชี</label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="uSave">บันทึก</button><button class="btn ghost" id="uCancel">ยกเลิก</button></div>`);
+  $('#uCancel', m).onclick = () => m.remove();
+  $('#uSave', m).onclick = e => withBusy(e.target, async () => {
+    await api('saveUser', { user: { id: u?.id, name: $('#uName', m).value, position: $('#uPos', m).value, role: $('#uRole', m).value, email: $('#uEmail', m).value, username: $('#uUser', m).value, password: $('#uPass', m).value, isAdmin: $('#uAdmin', m).checked, active: $('#uActive', m).checked } });
+    m.remove(); toast('บันทึกผู้ใช้แล้ว'); S.users = null; viewUsers();
+  });
+}
+
+async function viewSettings() {
+  const v = $('#view');
+  try {
+    const s = await api('getSettings');
+    const appUrlGuess = location.origin + location.pathname;
+    v.innerHTML = `<div class="grid2">
+      <div class="card"><h2>ข้อมูลโรงเรียนและสายงาน</h2>
+        <label class="f">ชื่อโรงเรียน<input id="sSchool" value="${esc(s.schoolName || '')}"></label>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="sDeputy" ${s.hasDeputy !== 'false' ? 'checked' : ''}> โรงเรียนมีรองผู้อำนวยการ (หนังสือผ่านรอง ผอ. ก่อนถึง ผอ.)</label>
+        <label class="f" style="margin-top:10px">URL หน้าเว็บระบบ (ใช้ทำลิงก์ในข้อความแจ้งเตือน)<input id="sAppUrl" value="${esc(s.appUrl || appUrlGuess)}"></label>
+        ${s.driveFolderUrl ? `<p class="muted">ไฟล์หนังสือเก็บที่ <a href="${esc(s.driveFolderUrl)}" target="_blank" rel="noopener">โฟลเดอร์ Google Drive</a></p>` : ''}
+      </div>
+      <div class="card"><h2>อีเมล</h2>
+        <label class="chk"><input type="checkbox" id="sEmail" ${s.emailEnabled === 'true' ? 'checked' : ''}> ส่งอีเมลแจ้งเตือน (ส่งจากบัญชี Google ที่ติดตั้งสคริปต์)</label>
+        <p class="muted">บัญชี Gmail ทั่วไปส่งได้ประมาณ 100 ฉบับ/วัน บัญชี Google Workspace ของโรงเรียนส่งได้มากกว่า</p>
+      </div>
+      <div class="card"><h2>LINE Official Account</h2>
+        <p class="muted">สร้าง LINE OA และเปิด Messaging API แล้วนำ Channel access token มาวาง ตั้ง Webhook URL เป็น URL Web App (/exec) และเปิด "Use webhook"</p>
+        <label class="f">Channel access token ${s.hasLineToken ? '<span class="pill ok">ตั้งค่าแล้ว</span>' : ''}<input id="sLine" type="password" placeholder="${s.hasLineToken ? 'เว้นว่างถ้าไม่เปลี่ยน' : ''}" autocomplete="off"></label>
+        <label class="f" style="margin-top:6px">LINE ID ของ OA (เช่น @abc1234) สำหรับแนะนำผู้ใช้<input id="sLineId" value="${esc(s.lineOaId || '')}"></label>
+        ${s.hasLineToken ? '<label class="chk"><input type="checkbox" id="sLineClear"> ลบ token</label>' : ''}
+      </div>
+      <div class="card"><h2>Telegram Bot</h2>
+        <p class="muted">สร้างบอทกับ @BotFather แล้วนำ token มาวาง (ไม่ต้องตั้ง webhook)</p>
+        <label class="f">Bot token ${s.hasTelegramToken ? '<span class="pill ok">ตั้งค่าแล้ว</span>' : ''}<input id="sTg" type="password" placeholder="${s.hasTelegramToken ? 'เว้นว่างถ้าไม่เปลี่ยน' : ''}" autocomplete="off"></label>
+        <label class="f" style="margin-top:6px">ชื่อบอท (เช่น @school_saraban_bot)<input id="sTgName" value="${esc(s.telegramBotName || '')}"></label>
+        ${s.hasTelegramToken ? '<label class="chk"><input type="checkbox" id="sTgClear"> ลบ token</label>' : ''}
+      </div>
+    </div>
+    <div class="row"><button class="btn" id="sSave">บันทึกการตั้งค่า</button></div>`;
+    $('#sSave').onclick = e => withBusy(e.target, async () => {
+      const set = {
+        schoolName: $('#sSchool').value, hasDeputy: $('#sDeputy').checked, appUrl: $('#sAppUrl').value, emailEnabled: $('#sEmail').checked,
+        lineToken: $('#sLine').value, lineOaId: $('#sLineId').value, telegramToken: $('#sTg').value, telegramBotName: $('#sTgName').value,
+        clear_lineToken: !!($('#sLineClear') && $('#sLineClear').checked), clear_telegramToken: !!($('#sTgClear') && $('#sTgClear').checked)
+      };
+      await api('saveSettings', { settings: set });
+      await pollMe(); toast('บันทึกการตั้งค่าแล้ว'); startApp(); go('settings');
+    });
+  } catch (e) { v.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+}
+
+window.go = go;
+boot();
+</script>
+</body>
+</html>
