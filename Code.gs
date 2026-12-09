@@ -34,7 +34,7 @@ var SHEETS = {
   Docs: ['id', 'regNo', 'receivedAt', 'docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency',
          'dueDate', 'summary', 'fileId', 'fileName', 'fileMime', 'stage', 'holderRole', 'originRole',
          'createdBy', 'createdByName', 'endorse1', 'endorse2', 'endorse3', 'layout', 'assignees',
-         'history', 'updatedAt'],
+         'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted'],
   Notifications: ['id', 'userId', 'docId', 'title', 'message', 'createdAt', 'readAt'],
   Settings: ['key', 'value'],
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
@@ -76,7 +76,7 @@ function json_(obj) {
 var PUBLIC_ACTIONS = { setupStatus: 1, setupAdmin: 1, login: 1 };
 var WRITE_ACTIONS = {
   setupAdmin: 1, createDoc: 1, updateDoc: 1, endorse: 1, saveLayout: 1, distribute: 1, acknowledge: 1,
-  fileDoc: 1, markRead: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
+  fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
   newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1
 };
 
@@ -126,15 +126,27 @@ API.login = function (b) {
 };
 
 API.me = function (b, user) {
-  return { user: publicUser_(user), settings: publicSettings_(), unread: unreadCount_(user.id) };
+  return { user: publicUser_(user), settings: publicSettings_(), unread: unreadCount_(user.id), directory: directory_() };
 };
 
+/** รายชื่อผู้ใช้ทั้งหมด (ไม่มีข้อมูลลับ) สำหรับเติมชื่อบุคลากร 4 กลุ่มในหน้าเว็บ */
+function directory_() {
+  return readAll_('Users').filter(function (u) { return isTrue_(u.active); }).map(function (u) {
+    return { id: u.id, name: u.name, position: u.position, role: u.role };
+  });
+}
+
 API.listDocs = function (b, user) {
-  var docs = readAll_('Docs').map(parseDoc_).filter(function (d) { return canView_(user, d); });
+  var docs = readAll_('Docs').filter(function (r) { return !isTrue_(r.deleted); }).map(parseDoc_)
+    .filter(function (d) { return canView_(user, d); });
   var box = b.box || 'inbox';
   if (box === 'inbox') docs = docs.filter(function (d) { return isMyTurn_(user, d); });
   docs.sort(function (a, c) { return String(c.updatedAt).localeCompare(String(a.updatedAt)); });
-  return docs.map(function (d) { return docSummary_(d, user); });
+  return docs.map(function (d) {
+    var s = docSummary_(d, user);
+    if (b.withLite) s.lite = d.lite || '';
+    return s;
+  });
 };
 
 API.getDoc = function (b, user) {
@@ -161,8 +173,10 @@ API.createDoc = function (b, user) {
   var f = b.fields || {};
   if (!String(f.subject || '').trim()) throw new Error('กรุณากรอกเรื่อง');
   var now = nowIso_();
+  var cid = String(b.id || '');
+  if (cid && (!/^[A-Za-z0-9_-]{3,64}$/.test(cid) || findRow_('Docs', 'id', cid))) throw new Error('รหัสหนังสือซ้ำหรือไม่ถูกต้อง');
   var d = {
-    id: 'D' + Utilities.getUuid().replace(/-/g, '').slice(0, 12),
+    id: cid || 'D' + Utilities.getUuid().replace(/-/g, '').slice(0, 12),
     regNo: nextRegNo_(),
     receivedAt: now,
     docNo: clean_(f.docNo), docDate: clean_(f.docDate), fromAgency: clean_(f.fromAgency),
@@ -172,8 +186,12 @@ API.createDoc = function (b, user) {
     stage: user.role, holderRole: user.role, originRole: user.role,
     createdBy: user.id, createdByName: user.name,
     endorse1: null, endorse2: null, endorse3: null, layout: {}, assignees: [], history: [],
-    updatedAt: now
+    updatedAt: now, rev: 1, payloadFileId: '', lite: '', deleted: false
   };
+  if (b.payload) {
+    d.payloadFileId = savePayload_(d.id, String(b.payload), '');
+    d.lite = clean_(b.lite, 48000);
+  }
   if (b.file && b.file.base64) {
     var saved = saveFile_(b.file, d.regNo);
     d.fileId = saved.id; d.fileName = saved.name; d.fileMime = saved.mime;
@@ -181,7 +199,7 @@ API.createDoc = function (b, user) {
   addHistory_(d, user, 'ลงรับหนังสือ ทะเบียนรับเลขที่ ' + d.regNo);
   insertDoc_(d);
   log_(user, 'create', d.id, d.subject);
-  return { id: d.id, regNo: d.regNo };
+  return { id: d.id, regNo: d.regNo, rev: d.rev, stage: d.stage, holderRole: d.holderRole };
 };
 
 API.updateDoc = function (b, user) {
@@ -241,7 +259,7 @@ API.endorse = function (b, user) {
     (next === 'returned' ? '\nคำสั่ง ผอ.: ' + e.text : '');
   var sent = notifyUsers_(targets.map(function (u) { return u.id; }), title, body, d.id);
   log_(user, 'endorse-' + level, d.id, msg);
-  return { stage: d.stage, holderRole: d.holderRole, notified: sent };
+  return { stage: d.stage, holderRole: d.holderRole, notified: sent, rev: d.rev };
 };
 
 API.saveLayout = function (b, user) {
@@ -303,7 +321,7 @@ API.distribute = function (b, user) {
   }
   var sent = notifyUsers_(recipients, title, body, d.id);
   log_(user, 'distribute', d.id, recipients.join(','));
-  return { notified: sent };
+  return { notified: sent, rev: d.rev, stage: d.stage };
 };
 
 API.acknowledge = function (b, user) {
@@ -315,7 +333,7 @@ API.acknowledge = function (b, user) {
     addHistory_(d, user, 'รับทราบหนังสือ');
     saveDoc_(d);
   }
-  return true;
+  return { rev: d.rev, ackAt: mine.ackAt };
 };
 
 API.fileDoc = function (b, user) {
@@ -324,8 +342,91 @@ API.fileDoc = function (b, user) {
   d.stage = 'filed';
   addHistory_(d, user, 'เก็บหนังสือเข้าแฟ้ม');
   saveDoc_(d);
+  return { rev: d.rev, stage: d.stage };
+};
+
+/* ---------- ข้อมูลหนังสือเต็มรูปแบบของหน้า index.html (เก็บเป็นไฟล์ JSON ใน Drive) ---------- */
+
+API.getDocState = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canView_(user, d)) throw new Error('ไม่มีสิทธิ์เปิดหนังสือฉบับนี้');
+  var payload = '';
+  if (d.payloadFileId) {
+    try { payload = DriveApp.getFileById(d.payloadFileId).getBlob().getDataAsString('UTF-8'); } catch (e) { payload = ''; }
+  }
+  var out = docSummary_(d, user);
+  out.payload = payload;
+  out.lite = d.lite || '';
+  out.endorse1 = d.endorse1; out.endorse2 = d.endorse2; out.endorse3 = d.endorse3;
+  out.assignees = d.assignees; out.history = d.history;
+  out.permissions = permissions_(user, d);
+  return out;
+};
+
+API.saveDocState = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canEdit_(user, d)) throw new Error('ไม่มีสิทธิ์แก้ไขหนังสือฉบับนี้');
+  if (b.baseRev !== undefined && Number(b.baseRev) !== Number(d.rev)) {
+    throw new Error('CONFLICT: มีผู้อื่นบันทึกหนังสือฉบับนี้ก่อนหน้า ระบบจะโหลดฉบับล่าสุดให้');
+  }
+  if (b.payload) d.payloadFileId = savePayload_(d.id, String(b.payload), d.payloadFileId);
+  if (b.lite !== undefined) d.lite = clean_(b.lite, 48000);
+  var f = b.fields || {};
+  ['docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency', 'dueDate'].forEach(function (k) {
+    if (f[k] !== undefined) d[k] = clean_(f[k]);
+  });
+  saveDoc_(d);
+  return { rev: d.rev };
+};
+
+API.deleteDoc = function (b, user) {
+  var d = getDoc_(b.id);
+  var own = d.createdBy === user.id && d.stage === d.originRole && !d.endorse1 && !d.endorse2 && !d.endorse3;
+  if (!isTrue_(user.isAdmin) && !own) throw new Error('ลบได้เฉพาะผู้ดูแลระบบ หรือผู้ลงรับก่อนเกษียนส่งต่อ');
+  var row = findRow_('Docs', 'id', d.id);
+  row.obj.deleted = true;
+  writeRow_('Docs', row.index, row.obj);
+  if (d.payloadFileId) { try { DriveApp.getFileById(d.payloadFileId).setTrashed(true); } catch (e) {} }
+  log_(user, 'delete', d.id, d.subject);
   return true;
 };
+
+API.sendBack = function (b, user) {
+  var d = getDoc_(b.id);
+  if (d.stage !== user.role || !isMyTurn_(user, d) || (user.role !== 'deputy' && user.role !== 'director')) {
+    throw new Error('ส่งกลับได้เฉพาะผู้ที่หนังสืออยู่ในมือ (รอง ผอ. หรือ ผอ.)');
+  }
+  var target;
+  if (user.role === 'director') target = d.endorse2 || d.originRole === 'deputy' ? 'deputy' : 'clerk';
+  else {
+    if (d.originRole !== 'clerk') throw new Error('หนังสือฉบับนี้รอง ผอ. ลงรับเอง ไม่มีขั้นธุรการให้ส่งกลับ');
+    target = 'clerk';
+  }
+  var note = clean_(b.note, 1000) || 'ให้ทบทวนคำเกษียน';
+  var level = { clerk: 1, deputy: 2 }[target];
+  d['endorse' + level] = null; // ผู้รับต้องเกษียนใหม่
+  d.stage = target; d.holderRole = target;
+  addHistory_(d, user, 'ส่งกลับ' + ROLES[target] + 'ทบทวน — ' + note);
+  saveDoc_(d);
+  var sent = notifyUsers_(usersByRole_(target).map(function (u) { return u.id; }),
+    'หนังสือส่งกลับให้ทบทวน: ' + d.subject,
+    'ทะเบียนรับ ' + d.regNo + '\nเรื่อง ' + d.subject + '\nส่งกลับโดย ' + user.name + '\nหมายเหตุ: ' + note, d.id);
+  log_(user, 'sendback', d.id, target);
+  return { stage: d.stage, holderRole: d.holderRole, rev: d.rev, notified: sent };
+};
+
+function canEdit_(user, d) {
+  if (isTrue_(user.isAdmin)) return true;
+  if (user.role === 'staff') return false;
+  return canView_(user, d);
+}
+
+function savePayload_(docId, payload, oldFileId) {
+  if (payload.length > 45 * 1024 * 1024) throw new Error('ข้อมูลหนังสือใหญ่เกินไป');
+  var f = driveFolder_().createFile(Utilities.newBlob(payload, 'application/json', 'doc_' + docId + '.json'));
+  if (oldFileId) { try { DriveApp.getFileById(oldFileId).setTrashed(true); } catch (e) {} }
+  return f.getId();
+}
 
 API.listUsers = function (b, user) {
   var all = readAll_('Users');
@@ -500,10 +601,10 @@ function returnRole_() {
 }
 
 function isMyTurn_(user, d) {
-  if (d.stage === 'filed') return false;
   if (user.role === 'staff') {
     return (d.assignees || []).some(function (a) { return a.userId === user.id && !a.ackAt; });
   }
+  if (d.stage === 'filed') return false;
   return d.holderRole === user.role;
 }
 
@@ -547,7 +648,8 @@ function docSummary_(d, user) {
     stage: d.stage, stageLabel: STAGES[d.stage] || d.stage, holderRole: d.holderRole,
     holderLabel: d.stage === 'distributed' || d.stage === 'filed' ? '' : ROLES[d.holderRole],
     originRole: d.originRole, createdByName: d.createdByName, updatedAt: d.updatedAt,
-    myTurn: isMyTurn_(user, d), assigneeCount: (d.assignees || []).length, ackCount: ack,
+    myTurn: isMyTurn_(user, d), assigneeCount: (d.assignees || []).length, ackCount: ack, rev: Number(d.rev) || 0,
+    myAck: ((d.assignees || []).filter(function (a) { return a.userId === user.id; })[0] || {}).ackAt || '',
     levels: [!!d.endorse1, !!d.endorse2, !!d.endorse3]
   };
 }
@@ -681,7 +783,7 @@ function login_(username, password) {
     throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
   log_(row.obj, 'login', '', '');
-  return { token: makeToken_(row.obj.id), user: publicUser_(row.obj), settings: publicSettings_() };
+  return { token: makeToken_(row.obj.id), user: publicUser_(row.obj), settings: publicSettings_(), directory: directory_() };
 }
 
 function hashPassword_(password, salt) {
@@ -789,7 +891,7 @@ function serializeDoc_(d) {
 
 function getDoc_(id) {
   var row = findRow_('Docs', 'id', String(id || ''));
-  if (!row) throw new Error('ไม่พบหนังสือ');
+  if (!row || isTrue_(row.obj.deleted)) throw new Error('ไม่พบหนังสือ');
   return parseDoc_(row.obj);
 }
 
@@ -799,6 +901,7 @@ function insertDoc_(d) {
 
 function saveDoc_(d) {
   d.updatedAt = nowIso_();
+  d.rev = (Number(d.rev) || 0) + 1;
   var row = findRow_('Docs', 'id', d.id);
   if (!row) throw new Error('ไม่พบหนังสือ');
   writeRow_('Docs', row.index, serializeDoc_(d));
