@@ -2292,6 +2292,14 @@
     .mu-doc-title { font-weight: 700; color: var(--ink, #0f172a); }
     .mu-pagenav { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 18px; }
     @media (max-width: 760px) { body.mu-tabs .step-pill { padding: 6px 9px; font-size: 12.5px; } }
+    .mu-fullpage { margin: 0 auto 14px; max-width: 794px; width: 100%; align-self: stretch; }
+    #muPagesBefore, #muPagesAfter { width: 100%; align-self: stretch; }
+    #muStampPageLabel { width: 100%; }
+    body.mu-tabs .stamped-canvas-box { max-height: none; overflow: visible; }
+    .mu-fullpage img { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 5px rgba(15,23,42,.18); border-radius: 2px; }
+    .mu-fullpage-label { font-size: 12.5px; font-weight: 700; color: var(--ink-secondary, #475569); margin: 6px 0 6px; text-align: center; }
+    .mu-stamp-label { color: #dc2626; }
+    @media print { #muPagesBefore, #muPagesAfter, #muStampPageLabel { display: none !important; } }
     /* ซ่อนส่วนที่ไม่เกี่ยวข้องตามบทบาท */
     body.mu-in:not(.mu-admin) #btnOpenSettingsModal,
     body.mu-in:not(.mu-admin) #btnQuickEditPersonnel,
@@ -4828,6 +4836,25 @@
         const rfHeader = ensureRoutingFlow(doc);
 
         function drawTierBox(tierKey, r, numChar, titleStr, bodyStr, signedLbl, signerName, posStr, underlineKeys, noteStr) {
+          // ย่อขนาดตัวอักษรอัตโนมัติให้ข้อความทั้งหมดพอดีกรอบ (ไม่ตัดข้อความทิ้ง)
+          const fitK = (() => {
+            for (let k = 1; k >= 0.4; k = Math.round((k - 0.04) * 100) / 100) {
+              const S = (px) => Math.round(px * sc * k * 10) / 10;
+              const lhK = Math.max(6.5, S(18)), circK = Math.max(4.5, S(9.5)), signK = Math.max(20, S(50));
+              ctx.font = `${bodyWeight} ${S(12.5)}px ${fontStack}`;
+              const nLines = wrapThaiCanvasLines(ctx, bodyStr, Math.max(30, r.w - padIn * 2)).length;
+              const needH = padIn + circK * 2 + S(11) + (noteStr ? lhK : 0) + nLines * lhK + signK;
+              ctx.font = `700 ${S(12.8)}px ${fontStack}`;
+              const titleOk = ctx.measureText(titleStr).width <= r.w - padIn * 2 - circK * 2 - 6;
+              ctx.font = `${bodyWeight} ${S(11.4)}px ${fontStack}`;
+              const signerOk = ctx.measureText(`(${signerName}) ${posStr}`).width <= r.w - 6;
+              if (needH <= r.h && titleOk && signerOk) return k;
+            }
+            return 0.4;
+          })();
+          const sf = (px) => Math.round(px * sc * fitK * 10) / 10;
+          const lh = Math.max(6.5, sf(18));
+          const circR = Math.max(4.5, sf(9.5));
           ctx.save();
           // พื้นหลังโปร่งใส: ไม่ทับข้อความในหนังสือต้นฉบับ
           ctx.beginPath();
@@ -4847,7 +4874,7 @@
             curY += lh;
           }
 
-          const signZoneH = Math.max(38, sf(50));
+          const signZoneH = Math.max(20, sf(50));
           const availTextH = Math.max(0, r.y + r.h - curY - signZoneH);
           const maxLines = Math.max(1, Math.floor(availTextH / lh));
           ctx.font = `${bodyWeight} ${sf(12.5)}px ${fontStack}`;
@@ -4872,7 +4899,7 @@
           const signBaseY = r.y + r.h - 6;
           const centerX = r.x + r.w / 2;
           const hasDigitalSig = Boolean(sigMap[tierKey]);
-          sigAnchors[tierKey] = { cx: centerX, bottomY: signBaseY - sf(22) };
+          sigAnchors[tierKey] = { cx: centerX, bottomY: signBaseY - sf(22), k: fitK };
           ctx.textAlign = 'center';
           ctx.font = `${sigWeight} ${sf(12)}px ${fontStack}`;
           ctx.fillText(hasDigitalSig ? '(ลงชื่อ)                                      ' : `(ลงชื่อ) ${signedLbl}`, centerX, signBaseY - sf(27));
@@ -4889,6 +4916,10 @@
         }
 
         function drawStaffBox(r) {
+          const nStaff = Math.max(1, (doc.assignedStaff || []).length);
+          let staffK = 1;
+          while (staffK > 0.45 && (sc * staffK * 37 + nStaff * Math.max(8, sc * staffK * 18.5) > r.h - 4)) staffK = Math.round((staffK - 0.05) * 100) / 100;
+          const sf = (px) => Math.round(px * sc * staffK * 10) / 10;
           ctx.save();
           ctx.beginPath();
           ctx.rect(r.x, r.y, r.w, r.h);
@@ -4905,7 +4936,7 @@
             if (emptyLines[0]) ctx.fillText(emptyLines[0], r.x + padIn, r.y + sf(37));
           } else {
             let sy = r.y + sf(37);
-            const rowStep = Math.max(13, sf(18.5));
+            const rowStep = Math.max(8, sf(18.5));
             const maxRows = Math.max(1, Math.floor((r.h - sf(26)) / rowStep));
             staffArr.slice(0, maxRows).forEach((st, idx) => {
               const statusTxt = st.acknowledged
@@ -4974,7 +5005,7 @@
           }
 
           const tr = doc.sigTransforms[tKey] || { dx: 0, dy: 0, customW: null, customH: null };
-          const pct = (Number(scaleMap[tKey]) || 100) / 100;
+          const pct = (Number(scaleMap[tKey]) || 100) / 100 * (anchor.k || 1);
           const aspect = (cachedSig.naturalWidth && cachedSig.naturalHeight)
             ? (cachedSig.naturalWidth / cachedSig.naturalHeight)
             : 2.5;
@@ -10568,7 +10599,7 @@
       renderStep5 = function (doc) {
         if (MU.user) muPrepareTiers(doc);
         muOrigRenderStep5(doc);
-        if (MU.user) { muLockTiers(doc); muHideFutureTiers(doc); }
+        if (MU.user) { muLockTiers(doc); muHideFutureTiers(doc); muRenderAllPages(doc); }
       };
 
       const muOrigSavePersonnel = savePersonnelSettings;
@@ -11479,10 +11510,62 @@
         });
       }
 
+
+      // ---------- ส่วนที่ 5: แสดงทุกหน้าของหนังสือ (ไม่ใช่เฉพาะหน้าที่เกษียน) ----------
+      MU.pageImgs = {};
+      async function muDocPageImages(doc) {
+        const key = doc.id + ':' + (doc.rawPdfBytes ? doc.rawPdfBytes.byteLength : 0);
+        if (MU.pageImgs[key]) return MU.pageImgs[key];
+        const out = [];
+        if (doc.rawPdfBytes && window.pdfjsLib) {
+          const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(doc.rawPdfBytes.slice(0)) }).promise;
+          for (let i = 1; i <= Math.min(pdf.numPages, 40); i++) {
+            const pg = await pdf.getPage(i);
+            const vp = pg.getViewport({ scale: 794 / pg.getViewport({ scale: 1 }).width });
+            const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+            await pg.render({ canvasContext: cx, viewport: vp }).promise;
+            out.push(c.toDataURL('image/jpeg', 0.82));
+          }
+        } else {
+          Object.keys(doc.rawPageImages || {}).sort((a, b) => a - b).forEach(k => out.push(doc.rawPageImages[k]));
+        }
+        MU.pageImgs = {}; MU.pageImgs[key] = out;
+        return out;
+      }
+
+      async function muRenderAllPages(doc) {
+        const canvas = document.getElementById('stampedDocCanvas');
+        if (!canvas || !doc) return;
+        let before = document.getElementById('muPagesBefore'), after = document.getElementById('muPagesAfter');
+        if (!before) { before = document.createElement('div'); before.id = 'muPagesBefore'; canvas.parentNode.insertBefore(before, canvas); }
+        if (!after) { after = document.createElement('div'); after.id = 'muPagesAfter'; canvas.parentNode.insertBefore(after, canvas.nextSibling); }
+        const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+        const sig = doc.id + '|' + placement + '|' + (doc.rawPdfBytes ? doc.rawPdfBytes.byteLength : Object.keys(doc.rawPageImages || {}).length);
+        if (before.dataset.sig === sig) return;
+        before.dataset.sig = sig;
+        before.innerHTML = ''; after.innerHTML = '';
+        let imgs = [];
+        try { imgs = await muDocPageImages(doc); } catch (err) { imgs = []; }
+        if (getActiveDoc() !== doc || before.dataset.sig !== sig) return;
+        const total = imgs.length;
+        const stampIdx = placement === 'sheet' ? total + 1 : (placement === 'page2' && total >= 2 ? 2 : 1);
+        const pageHtml = (url, n) => `<div class="mu-fullpage"><div class="mu-fullpage-label">หน้า ${n} จาก ${total}${placement === 'sheet' ? '' : ''}</div><img src="${url}" alt="หน้า ${n}"></div>`;
+        before.innerHTML = imgs.slice(0, stampIdx - 1).map((u, i) => pageHtml(u, i + 1)).join('');
+        after.innerHTML = imgs.slice(stampIdx).map((u, i) => pageHtml(u, stampIdx + i + 1)).join('');
+        let lab = document.getElementById('muStampPageLabel');
+        if (!lab) { lab = document.createElement('div'); lab.id = 'muStampPageLabel'; lab.className = 'mu-fullpage-label mu-stamp-label'; canvas.parentNode.insertBefore(lab, canvas); }
+        lab.textContent = total
+          ? (placement === 'sheet' ? `ใบเกษียนแนบท้าย (ต่อจากหนังสือ ${total} หน้า) — ลาก/ย่อขยายกรอบคำเกษียนได้` : `หน้า ${stampIdx} จาก ${total} — หน้าที่ประทับคำเกษียน (ลาก/ย่อขยายกรอบได้ ตัวอักษรจะย่อให้พอดีกรอบอัตโนมัติ)`)
+          : 'หน้าที่ประทับคำเกษียน';
+        if (before.innerHTML) canvas.parentNode.insertBefore(lab, canvas); // ป้ายอยู่ติดหน้าที่เกษียน
+      }
+
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
       window.SarabanMU = {
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
+        boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
         select: id => muSelectDoc(id, false),
         user: () => MU.user && { name: MU.user.name, role: MU.user.role }
       };
