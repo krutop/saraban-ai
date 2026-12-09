@@ -1544,6 +1544,41 @@
       gap: 8px;
     }
 
+    .krub-stamp-bar {
+      width: 100%;
+      max-width: 794px;
+      margin-bottom: 8px;
+      padding: 6px 10px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      border-radius: 6px;
+      font-size: 12.5px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .krub-stamp-bar strong { color: #c2410c; }
+    .krub-stamp-editor {
+      width: 100%;
+      max-width: 794px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #ffffff;
+      border: 1px solid #fdba74;
+      border-left: 4px solid #c2410c;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .ks-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #9a3412; }
+    .ks-editor-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+    .ks-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; }
+    .ks-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .ks-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 10px; }
+    .ks-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-secondary); }
+    .ks-field .input-field { width: 100%; min-width: 0; padding: 5px 8px; font-size: 13px; }
+    .ks-hint { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+
     .stamp-action-bar {
       margin: 0 var(--space-3) var(--space-3);
       padding: 12px 14px;
@@ -2139,7 +2174,65 @@
       }
     }
 
-  </style>
+  
+    /* ===== Multi-user layer ===== */
+    body.mu-guest { overflow: hidden; }
+    #muLogin { position: fixed; inset: 0; z-index: 9000; background: linear-gradient(135deg, var(--brand, #1e3a8a) 0%, #0f2350 100%); display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+    .mu-login-card { background: #fff; border-radius: 14px; padding: 24px; width: min(440px, 100%); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+    .mu-login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .mu-login-brand .brand-icon { font-size: 22px; }
+    .mu-login-title { font-weight: 700; font-size: 19px; color: var(--brand, #1e3a8a); }
+    .mu-login-sub { font-size: 13px; color: var(--muted, #64748b); }
+    .mu-f { display: block; font-size: 13px; font-weight: 600; color: var(--ink-secondary, #475569); margin: 8px 0; }
+    .mu-f .input-field, .mu-f input, .mu-f select { display: block; width: 100%; min-width: 0; margin-top: 4px; }
+    .mu-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 8px 0; }
+    .mu-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .mu-error { background: #fdecea; color: #b42318; border: 1px solid #f5c2bd; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; margin: 6px 0; }
+    .mu-small { font-size: 12.5px; color: var(--muted, #64748b); }
+    #muUserBar { display: flex; gap: 6px; align-items: center; position: relative; flex-wrap: wrap; }
+    .mu-count { background: #e53935; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; font-weight: 700; }
+    .mu-menu { position: absolute; right: 0; top: 44px; z-index: 600; background: #fff; color: var(--ink, #0f172a); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; box-shadow: 0 12px 28px rgba(15,23,42,.18); min-width: 260px; padding: 6px; }
+    .mu-menu > button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; color: inherit; }
+    .mu-menu > button:hover { background: var(--surface-subtle, #f1f5f9); }
+    body:not(.mu-admin) .mu-admin-only { display: none !important; }
+    .mu-notif { width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 0; }
+    .mu-n-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); }
+    .mu-n-item { padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); font-size: 13.5px; cursor: pointer; white-space: pre-wrap; }
+    .mu-n-item strong { white-space: normal; display: block; }
+    .mu-n-item small { color: var(--muted, #64748b); }
+    .mu-n-item.unread { background: #eef4ff; }
+    .mu-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #eef4ff; border: 1px solid #c7d7f5; color: var(--ink, #0f172a); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+    .mu-banner.turn { background: #fff7e0; border-color: #f2cf73; }
+    .mu-banner.warn { background: #fff4e5; border-color: #f5c58a; }
+    .mu-banner-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .mu-hint { font-size: 12.5px; color: var(--ink-secondary, #475569); max-width: 520px; }
+    .mu-pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 12px; background: #eef4ff; color: var(--brand, #1e3a8a); margin-top: 3px; }
+    .mu-pill.turn { background: #fff1c2; color: #8a5a00; }
+    .mu-pill.warn { background: #fde7d9; color: #9a3d00; }
+    .tier-config-box.mu-locked { opacity: .82; }
+    .mu-tier-note { font-size: 12.5px; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; color: #475569; }
+    .mu-modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 8000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .mu-modal { background: #fff; border-radius: 12px; width: min(820px, 100%); max-height: 92vh; display: flex; flex-direction: column; }
+    .mu-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border, #e2e8f0); font-size: 16px; }
+    .mu-modal-body { padding: 14px 16px; overflow: auto; }
+    .mu-modal-body h4 { margin: 14px 0 6px; font-size: 14.5px; color: var(--brand, #1e3a8a); }
+    .mu-kv { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: 13.5px; margin-bottom: 6px; }
+    .mu-kv span { color: var(--muted, #64748b); }
+    /* ซ่อนส่วนที่ไม่เกี่ยวข้องตามบทบาท */
+    body.mu-in:not(.mu-admin) #btnOpenSettingsModal,
+    body.mu-in:not(.mu-admin) #btnQuickEditPersonnel,
+    body.mu-in:not(.mu-admin) #btnResetRoutingFlow { display: none !important; }
+    body.mu-role-director #btnOpenUploadModal, body.mu-role-director #btnResimulateAI, body.mu-role-director #btnImportBackup,
+    body.mu-role-director #sec-step6, body.mu-role-director [data-scroll-to="sec-step6"],
+    body.mu-role-deputy.mu-no-deputy #btnOpenUploadModal { display: none !important; }
+    body.mu-role-staff #btnOpenUploadModal, body.mu-role-staff #btnResimulateAI, body.mu-role-staff #btnImportBackup,
+    body.mu-role-staff #sec-personnel-strip,
+    body.mu-role-staff #sec-step2, body.mu-role-staff #sec-step4, body.mu-role-staff #sec-step5, body.mu-role-staff #sec-step6,
+    body.mu-role-staff [data-scroll-to="sec-step2"], body.mu-role-staff [data-scroll-to="sec-step4"],
+    body.mu-role-staff [data-scroll-to="sec-step5"], body.mu-role-staff [data-scroll-to="sec-step6"] { display: none !important; }
+    @media (max-width: 700px) { .mu-grid2 { grid-template-columns: 1fr; } }
+    @media print { #muUserBar, #muDocBanner, #muLogin, .mu-modal-bg, .mu-tier-note { display: none !important; } }
+</style>
 </head>
 <body>
 
@@ -2822,7 +2915,16 @@
                   </button>
                 </div>
               </div>
+              <div class="krub-stamp-bar" id="krubStampBar">
+                <strong>ตรายาง:</strong>
+                <select id="krubStampSelect" class="status-select" style="font-size: 12.5px; padding: 4px 8px;" aria-label="เลือกตรายาง"></select>
+                <button type="button" class="btn btn-primary btn-sm" id="btnKrubStampAdd" style="padding: 3px 10px; font-size: 12.5px;">ประทับตรา</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnKrubStampImport" style="padding: 3px 10px; font-size: 12.5px;" title="นำเข้าตรายางที่ส่งออกจากเขียนครับ (KrubOffice)">นำเข้า .krubstamp</button>
+                <input type="file" id="krubStampFileInput" accept=".krubstamp,application/json" style="display: none;">
+                <span style="color: var(--muted); font-size: 11.5px;">ตรารับเติมเลขรับ วันที่ เวลา ผู้รับ ให้อัตโนมัติ • คลิกตราเพื่อแก้ไข</span>
+              </div>
               <canvas id="stampedDocCanvas" width="794" height="1123" aria-label="ตัวอย่างไฟล์หนังสือราชการที่ประทับคำเกษียนและรายชื่อผู้รับทราบ"></canvas>
+              <div class="krub-stamp-editor" id="krubStampEditor" style="display: none;"></div>
             </div>
 
             <!-- Text Layout View (Hidden when Canvas mode is active) -->
@@ -3640,7 +3742,8 @@
         staffRoster: [],
         signatures: { tier1: '', tier2: '', tier3: '' },
         sigScales: { tier1: 100, tier2: 100, tier3: 100 },
-        school: { name: '', addr1: '', addr2: '', prefix: '', phone: '', email: '' }
+        school: { name: '', addr1: '', addr2: '', prefix: '', phone: '', email: '' },
+        customStamps: []
       };
 
       try {
@@ -3653,6 +3756,7 @@
             schoolPersonnel.signatures = Object.assign({ tier1: '', tier2: '', tier3: '' }, schoolPersonnel.signatures || {});
             schoolPersonnel.sigScales = Object.assign({ tier1: 100, tier2: 100, tier3: 100 }, schoolPersonnel.sigScales || {});
             schoolPersonnel.school = Object.assign({ name: '', addr1: '', addr2: '', prefix: '', phone: '', email: '' }, schoolPersonnel.school || {});
+            if (!Array.isArray(schoolPersonnel.customStamps)) schoolPersonnel.customStamps = [];
           }
         }
       } catch (err) {}
@@ -4146,7 +4250,7 @@
               ? `${primaryRole.assignee.trim()} (${primaryRole.department})`
               : (primaryRole ? primaryRole.department : doc.ownerDept));
 
-        const activeRules = Array.from(document.querySelectorAll('.rule-toggle input:checked'))
+        const activeRules = Array.from(document.querySelectorAll('.rule-toggle input[data-rule]:checked'))
           .map(el => el.parentElement.textContent.trim());
 
         notifHeader.className = 'notif-header';
@@ -4411,6 +4515,8 @@
 
       let activeCanvasBoxes = [];
       let selectedEndorseBoxKey = '';
+      let activeKrubStampRects = [];
+      let selectedKrubStampUid = '';
 
       function getDefaultTierRects(placement) {
         if (placement === 'page1') {
@@ -4825,6 +4931,9 @@
           }
         });
 
+        // 2.7 ตรายาง (stamps) on top of the endorsement boxes
+        drawKrubStamps(ctx, doc, placement, showUIHandles);
+
         // 3. Draw Interactive Drag/Resize Overlay Handles for EVERY visible box (screen only)
         if (showUIHandles) {
           const boxLabels = { tier1: '๑ ธุรการ', tier2: '๒ รอง ผอ.', tier3: (hasDep ? '๓' : '๒') + ' ผอ.', staff: 'ผู้รับทราบ' };
@@ -4856,6 +4965,582 @@
               ctx.strokeRect(hd.cx - hs / 2, hd.cy - hs / 2, hs, hs);
             });
             ctx.restore();
+          });
+        }
+      }
+
+      // ===================================================================================
+      // ตรายาง (KrubOffice-compatible stamps): a stamp library drawn on the stamped canvas.
+      // Line syntax follows KhianKrub's: [] check box, ~ dotted leader to the right edge,
+      // | tab to the middle, {unit} the school name. Values fill the dotted fields.
+      // ===================================================================================
+      const KS_PX_PER_PT = 794 / 595.28;
+      const KS_PX_PER_CM = KS_PX_PER_PT * 28.3465;
+      // Google "Sarabun" draws larger than TH Sarabun New at the same size: scale to match.
+      const KS_FONT_SCALE = 0.74;
+      const KS_LINE = 1.62;
+      const KS_PAD_X = 8;
+      const KS_PAD_Y = 6;
+      const KS_INKS = { blue: '#1D2F8F', red: '#C62828', black: '#1A1A1A' };
+
+      const ksL = (t, ind) => ({ t, a: 'l', b: false, ind: ind || 0 });
+      const ksC = (t) => ({ t, a: 'c', b: false, ind: 0 });
+      const ksH = (t) => ({ t, a: 'c', b: true, ind: 0 });
+      const KS_SIGN = [ksC(''), ksC('(ลงชื่อ)......................................'), ksC('(......................................)')];
+
+      const KRUB_BUILTIN_STAMPS = [
+        { id: 'bkpReceive', name: 'ตรารับหนังสือ', cat: 'รับและเสนอ', wcm: 5.5, pt: 16, border: true, ink: 'blue', corner: 'tr', auto: 'receive',
+          lines: [ksH('{unit}'), ksL('เลขรับ~'), ksL('วันที่~'), ksL('เวลา~'), ksL('ผู้รับ~')] },
+        { id: 'bkpPropose', name: 'เสนอผู้อำนวยการ', cat: 'รับและเสนอ', wcm: 9, pt: 15, border: false, ink: 'blue', corner: 'br', auto: 'propose',
+          lines: [ksL('เรียน ผู้อำนวยการ{unit}'), ksL('[] เพื่อโปรดทราบ', 10), ksL('[] เพื่อโปรดพิจารณา', 10), ksL('[] เพื่อโปรดลงนาม', 10),
+            ksL('[] เพื่อโปรดอนุญาต', 10), ksL('[] เห็นควรแจ้งคณะครูทราบ', 10), ksL('[] เห็นควรมอบ~', 10), ksL('~', 10)]
+            .concat(KS_SIGN, [ksC('ตำแหน่ง......................................'), ksC('........../........../..........')]) },
+        { id: 'bkpOrder', name: 'คำสั่งการผู้อำนวยการ', cat: 'รับและเสนอ', wcm: 8.5, pt: 15, border: false, ink: 'blue', corner: 'br', auto: 'order',
+          lines: [ksH('คำสั่งการ'), ksL('[] ทราบ|[] อนุญาต'), ksL('[] อนุมัติ|[] ลงนามแล้ว'), ksL('[] แจ้งคณะครูทราบ'), ksL('[] มอบ~'), ksL('~')]
+            .concat(KS_SIGN, [ksC('ผู้อำนวยการ{unit}'), ksC('........../........../..........')]) },
+        { id: 'bkpCirculate', name: 'แจ้งเวียนคณะครู', cat: 'เวียนและติดตาม', wcm: 7, pt: 15, border: true, ink: 'blue', corner: 'br', auto: 'circulate',
+          lines: [ksH('แจ้งเวียนคณะครูทราบ'), ksC('ลงชื่อรับทราบ'), ksL('๑.~'), ksL('๒.~'), ksL('๓.~'), ksL('๔.~'), ksL('๕.~'), ksL('๖.~'), ksL('๗.~'), ksL('๘.~')] },
+        { id: 'bkpFollow', name: 'ติดตามงาน', cat: 'เวียนและติดตาม', wcm: 6.5, pt: 16, border: true, ink: 'blue', corner: 'tr', auto: 'follow',
+          lines: [ksH('ติดตามงาน'), ksL('ผู้รับผิดชอบ~'), ksL('กำหนดส่ง~'), ksL('[] ส่งแล้ว วันที่~')] },
+        { id: 'bkpDone', name: 'ดำเนินการแล้ว', cat: 'เวียนและติดตาม', wcm: 7, pt: 15, border: true, ink: 'blue', corner: 'bl', auto: 'done',
+          lines: [ksH('ดำเนินการแล้ว'), ksL('[] แจ้งผู้เกี่ยวข้องแล้ว'), ksL('[] ตอบหนังสือแล้ว ที่~'), ksL('[] เก็บเข้าแฟ้ม~'), ksL('ลงชื่อ~'), ksL('วันที่~')] },
+        { id: 'bkpPaid', name: 'จ่ายเงินแล้ว', cat: 'การเงินและสำเนา', wcm: 6.5, pt: 16, border: true, ink: 'red', corner: 'tr', auto: 'paid',
+          lines: [ksH('จ่ายเงินแล้ว'), ksL('จำนวนเงิน (บาท)~'), ksL('วันที่~'), ksC(''), ksC('(ลงชื่อ)...........................'), ksC('ผู้จ่ายเงิน')] },
+        { id: 'bkpTrueCopy', name: 'สำเนาถูกต้อง', cat: 'การเงินและสำเนา', wcm: 7, pt: 16, border: true, ink: 'blue', corner: 'br', auto: '',
+          lines: [ksH('สำเนาถูกต้อง'), ksC(''), ksC('(ลงชื่อ)................................'), ksC('(................................)'), ksC('ตำแหน่ง................................'), ksC('{unit}')] }
+      ];
+
+      function ksCustomStamps() {
+        return (schoolPersonnel && Array.isArray(schoolPersonnel.customStamps)) ? schoolPersonnel.customStamps : [];
+      }
+
+      function ksStampDef(id) {
+        return KRUB_BUILTIN_STAMPS.find(s => s.id === id) || ksCustomStamps().find(s => s.id === id) || null;
+      }
+
+      function ksUnitName() {
+        const n = (typeof schoolInfo === 'function') ? String(schoolInfo().name || '').trim() : '';
+        return n || '(ชื่อโรงเรียน)';
+      }
+
+      // What kind of fill-in a line is: a dotted leader (~), a name in brackets, a date, a position.
+      function ksFieldKind(text) {
+        if (text.indexOf('~') !== -1) return 'leader';
+        if (/^\(\.{5,}\)$/.test(text)) return 'name';
+        if (/^\.{4,}\/\.{4,}\/\.{4,}$/.test(text)) return 'date';
+        if (/^ตำแหน่ง\.{5,}$/.test(text)) return 'position';
+        return '';
+      }
+
+      function ksFieldLabel(def, i) {
+        const t = def.lines[i].t;
+        const kind = ksFieldKind(t);
+        if (kind === 'name') return 'ชื่อในวงเล็บ (ผู้ลงนาม)';
+        if (kind === 'date') return 'วัน/เดือน/ปี';
+        if (kind === 'position') return 'ตำแหน่ง';
+        const lbl = t.split('~')[0].replace(/\[\]/g, '').replace(/\{unit\}/g, '').trim();
+        return lbl || 'ข้อความเพิ่มเติม (บรรทัดว่าง)';
+      }
+
+      function ksDateParts(d) {
+        return { d: String(d.getDate()), m: String(d.getMonth() + 1), y: String(d.getFullYear() + 543) };
+      }
+
+      // Receive number: the archive register number if set, else a running number per Buddhist year.
+      function ksReceiveNo(doc) {
+        if (doc.receiveNo) return doc.receiveNo;
+        const rf = ensureRoutingFlow(doc);
+        if (rf.archiveRegNo) return rf.archiveRegNo;
+        if (!doc.receivedAt) doc.receivedAt = new Date().toISOString();
+        const yearOf = (iso) => new Date(iso).getFullYear() + 543;
+        const y = yearOf(doc.receivedAt);
+        const sameYear = documents.filter(d => d.receivedAt && yearOf(d.receivedAt) === y)
+          .sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)) || String(a.id).localeCompare(String(b.id)));
+        const idx = sameYear.findIndex(d => d.id === doc.id);
+        doc.receiveNo = `${idx + 1}/${y}`;
+        return doc.receiveNo;
+      }
+
+      // Values filled in when a stamp is put on a document (all editable afterwards).
+      function ksAutoValues(def, doc) {
+        const vals = {};
+        const now = new Date();
+        const today = formatThaiDate(now);
+        const dp = ksDateParts(now);
+        const P = schoolPersonnel || {};
+        const fieldIdx = (label) => def.lines.findIndex(l => l.t.split('~')[0].replace(/\[\]/g, '').trim() === label);
+        const kindIdx = (kind) => def.lines.findIndex(l => ksFieldKind(l.t) === kind);
+        const set = (i, v) => { if (i >= 0 && v) vals[i] = String(v); };
+        const signDate = `${dp.d}/${dp.m}/${dp.y}`;
+        switch (def.auto) {
+          case 'receive': {
+            if (!doc.receivedAt) doc.receivedAt = now.toISOString();
+            const rd = new Date(doc.receivedAt);
+            set(fieldIdx('เลขรับ'), ksReceiveNo(doc));
+            set(fieldIdx('วันที่'), formatThaiDate(rd));
+            set(fieldIdx('เวลา'), `${String(rd.getHours()).padStart(2, '0')}.${String(rd.getMinutes()).padStart(2, '0')} น.`);
+            set(fieldIdx('ผู้รับ'), P.clerkName);
+            break;
+          }
+          case 'propose':
+            set(kindIdx('name'), P.clerkName);
+            set(kindIdx('position'), P.clerkPos);
+            set(kindIdx('date'), signDate);
+            break;
+          case 'order':
+            set(kindIdx('name'), P.directorName);
+            set(kindIdx('date'), signDate);
+            break;
+          case 'follow': {
+            const names = (doc.assignedStaff || []).map(s => s.name).filter(Boolean).join(', ');
+            set(fieldIdx('ผู้รับผิดชอบ'), names || doc.ownerDept);
+            set(fieldIdx('กำหนดส่ง'), doc.mainDueDate);
+            break;
+          }
+          case 'done':
+            set(fieldIdx('ลงชื่อ'), P.clerkName);
+            set(fieldIdx('วันที่'), today);
+            break;
+          case 'paid':
+            set(fieldIdx('วันที่'), today);
+            break;
+          default:
+            break;
+        }
+        return vals;
+      }
+
+      function ksDocStamps(doc, placement) {
+        doc.krubStamps = doc.krubStamps || {};
+        if (!Array.isArray(doc.krubStamps[placement])) doc.krubStamps[placement] = [];
+        return doc.krubStamps[placement];
+      }
+
+      function ksMetrics(def, scale) {
+        const s = scale || 1;
+        const fontPx = def.pt * KS_PX_PER_PT * KS_FONT_SCALE * s;
+        const lineH = fontPx * KS_LINE;
+        const w = def.wcm * KS_PX_PER_CM * s;
+        const h = def.lines.length * lineH + KS_PAD_Y * 2 * s;
+        return { fontPx, lineH, w, h, padX: KS_PAD_X * s, padY: KS_PAD_Y * s };
+      }
+
+      function ksRect(inst) {
+        const def = ksStampDef(inst.stampId);
+        if (!def) return null;
+        const m = ksMetrics(def, inst.scale);
+        return { x: inst.x, y: inst.y, w: m.w, h: m.h };
+      }
+
+      function ksAddStamp(doc, placement, stampId) {
+        const def = ksStampDef(stampId);
+        if (!def) return null;
+        const list = ksDocStamps(doc, placement);
+        const m = ksMetrics(def, 1);
+        const W = 794, H = 1123, M = 44;
+        let x = (def.corner === 'bl') ? M : W - M - m.w;
+        let y = (def.corner === 'tr') ? 40 : H - M - m.h;
+        // Step away from stamps already there so the new one is not hidden under them.
+        for (let tries = 0; tries < 30; tries++) {
+          const cand = { x, y, w: m.w, h: m.h };
+          const clash = list.some(o => { const r = ksRect(o); return r && rectsOverlap(cand, r, 4); });
+          if (!clash) break;
+          y = (def.corner === 'tr') ? y + 24 : y - 24;
+          if (y < 4 || y + m.h > H - 4) { y = Math.max(4, Math.min(H - m.h - 4, y)); x = Math.max(4, x - 30); }
+        }
+        const inst = {
+          uid: 'ks-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          stampId,
+          x: Math.round(x), y: Math.round(y), scale: 1,
+          ink: def.ink || 'blue',
+          values: ksAutoValues(def, doc),
+          checks: {}
+        };
+        list.push(inst);
+        return inst;
+      }
+
+      function ksFillUnit(t) {
+        return t.replace(/\{unit\}/g, ksUnitName());
+      }
+
+      function ksDrawCheckBox(ctx, x, baseline, fontPx, checked, ink) {
+        const sz = fontPx * 0.62;
+        const top = baseline - sz * 1.02;
+        ctx.save();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(1, fontPx / 14);
+        ctx.strokeRect(x, top, sz, sz);
+        if (checked) {
+          ctx.lineWidth = Math.max(1.4, fontPx / 9);
+          ctx.beginPath();
+          ctx.moveTo(x + sz * 0.18, top + sz * 0.52);
+          ctx.lineTo(x + sz * 0.42, top + sz * 0.8);
+          ctx.lineTo(x + sz * 0.86, top + sz * 0.16);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return sz + fontPx * 0.25;
+      }
+
+      function ksDrawLeader(ctx, x1, x2, baseline, fontPx, ink) {
+        if (x2 - x1 < 4) return;
+        ctx.save();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(0.8, fontPx / 16);
+        ctx.setLineDash([1, Math.max(2, fontPx / 6)]);
+        ctx.beginPath();
+        ctx.moveTo(x1 + 1, baseline);
+        ctx.lineTo(x2, baseline);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // A filled-in value sits on the dotted line like handwriting, shrunk to fit if it is long.
+      function ksDrawValue(ctx, text, x1, x2, baseline, fontPx, weight, center) {
+        if (!text) return;
+        let fs = fontPx;
+        ctx.font = `${weight} ${fs}px "Sarabun", sans-serif`;
+        const room = Math.max(10, x2 - x1 - 4);
+        while (fs > 7 && ctx.measureText(text).width > room) {
+          fs -= 0.5;
+          ctx.font = `${weight} ${fs}px "Sarabun", sans-serif`;
+        }
+        ctx.textAlign = center ? 'center' : 'left';
+        ctx.fillText(text, center ? (x1 + x2) / 2 : x1 + 3, baseline - fontPx * 0.12);
+        ctx.textAlign = 'left';
+      }
+
+      function ksDrawStamp(ctx, inst, showUI) {
+        const def = ksStampDef(inst.stampId);
+        if (!def) return null;
+        const m = ksMetrics(def, inst.scale);
+        const ink = KS_INKS[inst.ink] || inst.ink || KS_INKS.blue;
+        const x0 = inst.x, y0 = inst.y;
+        const left = x0 + m.padX, right = x0 + m.w - m.padX;
+        ctx.save();
+        // A light white backing keeps the stamp readable where it lands on printed text.
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillRect(x0, y0, m.w, m.h);
+        ctx.fillStyle = ink;
+        ctx.textBaseline = 'alphabetic';
+        def.lines.forEach((line, i) => {
+          const baseline = y0 + m.padY + (i + 1) * m.lineH - m.lineH * 0.3;
+          const weight = line.b ? 700 : 400;
+          ctx.font = `${weight} ${m.fontPx}px "Sarabun", sans-serif`;
+          const val = (inst.values && inst.values[i]) || '';
+          const kind = ksFieldKind(line.t);
+          const text = ksFillUnit(line.t);
+          // Whole-line fields drawn centred: (name), dd/mm/yyyy, ตำแหน่ง...
+          if (kind === 'name' || kind === 'date' || kind === 'position') {
+            if (!val) {
+              ctx.textAlign = 'center';
+              ctx.fillText(text, (left + right) / 2, baseline);
+              ctx.textAlign = 'left';
+            } else {
+              const shown = kind === 'name' ? `( ${val} )` : (kind === 'position' ? `ตำแหน่ง ${val}` : val);
+              ksDrawValue(ctx, shown, left, right, baseline + m.lineH * 0.12, m.fontPx, weight, true);
+            }
+            return;
+          }
+          const hasTokens = /\[\]|\||~/.test(text);
+          if (!hasTokens) {
+            if (line.a === 'c') { ctx.textAlign = 'center'; ctx.fillText(text, (left + right) / 2, baseline); }
+            else if (line.a === 'r') { ctx.textAlign = 'right'; ctx.fillText(text, right, baseline); }
+            else { ctx.fillText(text, left + line.ind * KS_PX_PER_PT * (inst.scale || 1), baseline); }
+            ctx.textAlign = 'left';
+            return;
+          }
+          let x = left + line.ind * KS_PX_PER_PT * (inst.scale || 1);
+          let rest = text;
+          let boxN = 0;
+          while (rest.length) {
+            const cut = rest.search(/\[\]|\||~/);
+            if (cut === -1) { ctx.fillText(rest, x, baseline); x += ctx.measureText(rest).width; break; }
+            if (cut > 0) {
+              const seg = rest.slice(0, cut);
+              ctx.fillText(seg, x, baseline);
+              x += ctx.measureText(seg).width;
+              rest = rest.slice(cut);
+              continue;
+            }
+            if (rest.startsWith('[]')) {
+              const key = `${i}_${boxN++}`;
+              x += ksDrawCheckBox(ctx, x, baseline, m.fontPx, Boolean(inst.checks && inst.checks[key]), ink);
+              rest = rest.slice(2);
+            } else if (rest[0] === '|') {
+              x = Math.max(x + m.fontPx * 0.4, left + (right - left) * 0.5);
+              rest = rest.slice(1);
+            } else {
+              const lx = x + m.fontPx * 0.15;
+              ksDrawLeader(ctx, lx, right, baseline + 1, m.fontPx, ink);
+              ksDrawValue(ctx, val, lx, right, baseline, m.fontPx, 400, false);
+              ctx.font = `${weight} ${m.fontPx}px "Sarabun", sans-serif`;
+              x = right;
+              rest = rest.slice(1);
+            }
+          }
+        });
+        if (def.border) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = Math.max(1, 1.6 * (inst.scale || 1));
+          ctx.strokeRect(x0, y0, m.w, m.h);
+        }
+        ctx.restore();
+        const rect = { x: x0, y: y0, w: m.w, h: m.h };
+        if (showUI) {
+          const isSel = selectedKrubStampUid === inst.uid;
+          ctx.save();
+          ctx.strokeStyle = isSel ? '#c2410c' : 'rgba(194, 65, 12, 0.5)';
+          ctx.lineWidth = isSel ? 2 : 1.2;
+          ctx.setLineDash([5, 4]);
+          ctx.strokeRect(rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6);
+          ctx.setLineDash([]);
+          ctx.font = '700 11px "IBM Plex Sans Thai", sans-serif';
+          const tag = 'ตรายาง: ' + def.name;
+          const tw = ctx.measureText(tag).width + 10;
+          const ty = rect.y - 18 < 2 ? rect.y + rect.h + 4 : rect.y - 18;
+          ctx.fillStyle = isSel ? '#c2410c' : 'rgba(194, 65, 12, 0.75)';
+          ctx.fillRect(rect.x - 3, ty, tw, 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(tag, rect.x + 2, ty + 11);
+          const hs = isSel ? 10 : 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#c2410c';
+          ctx.lineWidth = 2;
+          ctx.fillRect(rect.x + rect.w + 3 - hs / 2, rect.y + rect.h + 3 - hs / 2, hs, hs);
+          ctx.strokeRect(rect.x + rect.w + 3 - hs / 2, rect.y + rect.h + 3 - hs / 2, hs, hs);
+          ctx.restore();
+        }
+        return rect;
+      }
+
+      function drawKrubStamps(ctx, doc, placement, showUI) {
+        activeKrubStampRects = [];
+        ksDocStamps(doc, placement).forEach(inst => {
+          const r = ksDrawStamp(ctx, inst, showUI);
+          if (r) activeKrubStampRects.push({ uid: inst.uid, rect: r });
+        });
+      }
+
+      function ksFindInst(doc, uid) {
+        const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+        return ksDocStamps(doc, placement).find(s => s.uid === uid) || null;
+      }
+
+      function ksRedraw(doc, persist) {
+        if (!doc || !latestEndorseDataCache) return;
+        drawStampedCanvasSync(doc, latestEndorseDataCache, true);
+        if (persist) {
+          if (doc.isStamped) {
+            const cleanUrl = captureCleanStampedDataUrl(doc);
+            if (cleanUrl) {
+              doc.stampedDataUrl = cleanUrl;
+              if (activePage === 'stamped') renderStep1(doc);
+            }
+          }
+          scheduleSave();
+        }
+      }
+
+      // ---------- Stamp picker, editor panel and .krubstamp import ----------
+      function ksRenderPicker() {
+        const sel = document.getElementById('krubStampSelect');
+        if (!sel) return;
+        const keep = sel.value;
+        const groups = {};
+        KRUB_BUILTIN_STAMPS.forEach(s => { (groups[s.cat] = groups[s.cat] || []).push(s); });
+        let html = '';
+        Object.keys(groups).forEach(cat => {
+          html += `<optgroup label="${escapeHtml(cat)}">` + groups[cat].map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('') + '</optgroup>';
+        });
+        const mine = ksCustomStamps();
+        if (mine.length) {
+          html += '<optgroup label="ตรายางที่นำเข้า (.krubstamp)">' + mine.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('') + '</optgroup>';
+        }
+        sel.innerHTML = html;
+        if (keep && ksStampDef(keep)) sel.value = keep;
+      }
+
+      function ksRenderEditor() {
+        const box = document.getElementById('krubStampEditor');
+        if (!box) return;
+        const doc = getActiveDoc();
+        const inst = selectedKrubStampUid ? ksFindInst(doc, selectedKrubStampUid) : null;
+        const def = inst ? ksStampDef(inst.stampId) : null;
+        if (!inst || !def) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        let fields = '';
+        let checks = '';
+        def.lines.forEach((line, i) => {
+          if (ksFieldKind(line.t)) {
+            fields += `<label class="ks-field"><span>${escapeHtml(ksFieldLabel(def, i))}</span>` +
+              `<input type="text" class="input-field" data-ks-line="${i}" value="${escapeHtml((inst.values && inst.values[i]) || '')}"></label>`;
+          }
+          const n = (line.t.match(/\[\]/g) || []).length;
+          if (n) {
+            const parts = line.t.split('[]').slice(1).map(p => p.split(/[|~]/)[0].trim());
+            for (let j = 0; j < n; j++) {
+              const key = `${i}_${j}`;
+              checks += `<label class="ks-check"><input type="checkbox" data-ks-check="${key}"${inst.checks && inst.checks[key] ? ' checked' : ''}> ${escapeHtml(parts[j] || 'ช่องที่ ' + (j + 1))}</label>`;
+            }
+          }
+        });
+        const inkOpts = [['blue', 'น้ำเงิน'], ['red', 'แดง'], ['black', 'ดำ']]
+          .map(([v, t]) => `<option value="${v}"${inst.ink === v ? ' selected' : ''}>${t}</option>`).join('');
+        box.innerHTML =
+          `<div class="ks-editor-head"><strong>แก้ไขตรายาง: ${escapeHtml(def.name)}</strong>` +
+          `<span class="ks-editor-actions"><label>สีหมึก <select class="status-select" id="ksInkSelect">${inkOpts}</select></label>` +
+          `<button type="button" class="btn btn-secondary btn-sm" id="ksBtnAutofill">เติมข้อมูลจากระบบใหม่</button>` +
+          `<button type="button" class="btn btn-secondary btn-sm" id="ksBtnDelete">ลบตรานี้</button></span></div>` +
+          (checks ? `<div class="ks-checks">${checks}</div>` : '') +
+          (fields ? `<div class="ks-fields">${fields}</div>` : '<div class="ks-hint">ตรานี้ไม่มีช่องให้เติมข้อความ</div>') +
+          '<div class="ks-hint">ลากตราเพื่อย้าย • ลากจุดมุมขวาล่างเพื่อย่อ-ขยาย • ช่อง (ลงชื่อ) เว้นไว้ลงนามจริงหรือใช้ลายเซ็นดิจิทัล</div>';
+        box.style.display = 'block';
+      }
+
+      // A .krubstamp keeps each stamp's text lines (tabs as two spaces, check boxes as []);
+      // turn them back into stamp lines: a trailing tab is a dotted leader, a middle one a column.
+      function ksFromKrubFile(st) {
+        const raw = Array.isArray(st.lines) ? st.lines.map(s => String(s || '')) : [];
+        if (!raw.length) return null;
+        const lines = raw.slice(0, 14).map((s, i) => {
+          let t = s.replace(/\s+$/, (m) => (m.length >= 2 ? '~' : ''));
+          if (/^\s+$/.test(s) && s.length >= 2) t = '~';
+          t = t.replace(/ {2,}/g, '|');
+          const centred = /^\(|^\.{4,}|^\s*$/.test(t) && !/~/.test(t);
+          if (i === 0 && st.border && !/\[\]|~|\|/.test(t)) return ksH(t);
+          return centred ? ksC(t) : ksL(t);
+        });
+        const lineH = 16 * KS_PX_PER_PT * KS_FONT_SCALE * KS_LINE;
+        const h = lines.length * lineH + KS_PAD_Y * 2;
+        const aspect = Number(st.aspect) > 0 ? Number(st.aspect) : 2.2;
+        // Wide enough for the longest line (check boxes, columns and a short dotted leader included).
+        let longest = 0;
+        try {
+          const mctx = document.createElement('canvas').getContext('2d');
+          const fontPx = 16 * KS_PX_PER_PT * KS_FONT_SCALE;
+          mctx.font = `700 ${fontPx}px "Sarabun", sans-serif`;
+          lines.forEach(l => {
+            const parts = l.t.split('|');
+            const w = parts.reduce((a, p) => a + mctx.measureText(p.replace(/\[\]/g, '☐ ').replace(/~/g, '')).width, 0)
+              + (parts.length > 1 ? fontPx * 1.5 : 0) + (/~/.test(l.t) ? fontPx * 3 : 0);
+            longest = Math.max(longest, parts.length > 1 ? Math.max(w, 2 * mctx.measureText(parts[0]).width + fontPx) : w);
+          });
+        } catch (e) {}
+        const wcm = Math.max(3, Math.min(14, Math.max((h * aspect), longest + KS_PAD_X * 2 + 4) / KS_PX_PER_CM));
+        const hex = /^[0-9a-fA-F]{6}$/.test(String(st.ink || '')) ? '#' + st.ink : KS_INKS.blue;
+        return {
+          id: 'imp-' + String(st.name || 'stamp').slice(0, 40) + '-' + Math.random().toString(36).slice(2, 6),
+          name: String(st.name || 'ตรายาง').slice(0, 80),
+          cat: String(st.category || 'ตรายางที่นำเข้า').slice(0, 80),
+          wcm: Math.round(wcm * 10) / 10, pt: 16, border: Boolean(st.border), ink: hex, corner: 'br', auto: '',
+          lines
+        };
+      }
+
+      async function ksImportFile(file) {
+        let data;
+        try {
+          data = JSON.parse(await readFileAsText(file));
+        } catch (e) {
+          showToast('อ่านไฟล์ไม่ได้ — ต้องเป็นไฟล์ .krubstamp จากเขียนครับ');
+          return;
+        }
+        if (!data || data.kruboffice !== 'stamps' || !Array.isArray(data.stamps)) {
+          showToast('ไฟล์นี้ไม่ใช่ไฟล์ตรายางของ KrubOffice (.krubstamp)');
+          return;
+        }
+        const mine = ksCustomStamps().slice();
+        const builtinNames = new Set(KRUB_BUILTIN_STAMPS.map(s => s.name));
+        let added = 0, skipped = 0;
+        data.stamps.slice(0, 200).forEach(st => {
+          const def = ksFromKrubFile(st);
+          if (!def) return;
+          // Our own set is already built in: skip those, and skip a stamp already imported.
+          const plain = def.name.replace(/\s*ร\.ร\..*$/, '').replace(/^ตรารับหนังสือ.*/, 'ตรารับหนังสือ');
+          if (builtinNames.has(def.name) || builtinNames.has(plain) || mine.some(m => m.name === def.name)) { skipped++; return; }
+          mine.push(def);
+          added++;
+        });
+        schoolPersonnel.customStamps = mine;
+        savePersonnelSettings();
+        ksRenderPicker();
+        showToast(`นำเข้าตรายาง ${added} แบบ` + (skipped ? ` (ข้าม ${skipped} แบบที่มีอยู่แล้ว)` : ''));
+      }
+
+      function ksWireUI() {
+        ksRenderPicker();
+        const btnAdd = document.getElementById('btnKrubStampAdd');
+        const sel = document.getElementById('krubStampSelect');
+        if (btnAdd && sel) {
+          btnAdd.addEventListener('click', function () {
+            const doc = getActiveDoc();
+            const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+            const inst = ksAddStamp(doc, placement, sel.value);
+            if (!inst) return;
+            selectedKrubStampUid = inst.uid;
+            selectedEndorseBoxKey = '';
+            ksRenderEditor();
+            ksRedraw(doc, true);
+          });
+        }
+        const btnImp = document.getElementById('btnKrubStampImport');
+        const fileInp = document.getElementById('krubStampFileInput');
+        if (btnImp && fileInp) {
+          btnImp.addEventListener('click', () => fileInp.click());
+          fileInp.addEventListener('change', async function () {
+            const f = this.files && this.files[0];
+            if (f) await ksImportFile(f);
+            this.value = '';
+          });
+        }
+        const editor = document.getElementById('krubStampEditor');
+        if (editor) {
+          editor.addEventListener('input', function (e) {
+            const doc = getActiveDoc();
+            const inst = ksFindInst(doc, selectedKrubStampUid);
+            if (!inst) return;
+            const t = e.target;
+            if (t.dataset.ksLine !== undefined) {
+              inst.values = inst.values || {};
+              inst.values[t.dataset.ksLine] = t.value;
+              const def = ksStampDef(inst.stampId);
+              if (def && def.auto === 'receive' && ksFieldLabel(def, Number(t.dataset.ksLine)) === 'เลขรับ') doc.receiveNo = t.value;
+              ksRedraw(doc, true);
+            }
+          });
+          editor.addEventListener('change', function (e) {
+            const doc = getActiveDoc();
+            const inst = ksFindInst(doc, selectedKrubStampUid);
+            if (!inst) return;
+            const t = e.target;
+            if (t.dataset.ksCheck !== undefined) {
+              inst.checks = inst.checks || {};
+              inst.checks[t.dataset.ksCheck] = t.checked;
+              ksRedraw(doc, true);
+            } else if (t.id === 'ksInkSelect') {
+              inst.ink = t.value;
+              ksRedraw(doc, true);
+            }
+          });
+          editor.addEventListener('click', function (e) {
+            const doc = getActiveDoc();
+            const inst = ksFindInst(doc, selectedKrubStampUid);
+            if (!inst) return;
+            if (e.target.id === 'ksBtnDelete') {
+              const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+              const list = ksDocStamps(doc, placement);
+              const at = list.findIndex(s => s.uid === inst.uid);
+              if (at !== -1) list.splice(at, 1);
+              selectedKrubStampUid = '';
+              ksRenderEditor();
+              ksRedraw(doc, true);
+            } else if (e.target.id === 'ksBtnAutofill') {
+              const def = ksStampDef(inst.stampId);
+              if (def) inst.values = Object.assign({}, inst.values, ksAutoValues(def, doc));
+              ksRenderEditor();
+              ksRedraw(doc, true);
+            }
           });
         }
       }
@@ -4951,7 +5636,7 @@
             sub: hasDep ? (schoolPersonnel.deputyName.trim() || 'กรองงานตามที่ธุรการเกษียน') : 'ข้ามอัตโนมัติ (ไม่มีรอง ผอ.)'
           },
           { num: 3, title: '3. เสนอต่อผู้อำนวยการโรงเรียน', sub: schoolPersonnel.directorName.trim() || 'พิจารณาสั่งการ/ลงนาม' },
-          { num: 4, title: '4. ส่งกลับไปที่ธุรการโรงเรียน', sub: 'รับหนังสือสั่งการคืนที่ธุรการ' },
+          { num: 4, title: hasDep ? '4. ส่งกลับรอง ผอ.' : '4. ส่งกลับไปที่ธุรการโรงเรียน', sub: hasDep ? 'รอง ผอ. รับหนังสือสั่งการคืน' : 'รับหนังสือสั่งการคืนที่ธุรการ' },
           { num: 5, title: '5. เก็บเข้าระบบ & ส่งต่อ', sub: 'จัดเก็บเข้าแฟ้ม & แจ้งผู้รับผิดชอบ' }
         ];
 
@@ -5051,7 +5736,7 @@
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                   <button type="button" class="btn btn-secondary btn-sm" data-route-action="return-from-3">← ส่งกลับทบทวน</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-focus-input="endTier3CustomText">แก้ไขคำสั่งการ ผอ.</button>
-                  <button type="button" class="btn btn-primary btn-sm" data-route-action="complete-3">ลงนามสั่งการ &amp; ส่งกลับไปที่ธุรการโรงเรียน (ไปขั้นที่ 4) →</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-route-action="complete-3">ลงนามสั่งการ &amp; ส่งกลับ${hasDep ? 'รอง ผอ.' : 'ธุรการโรงเรียน'} (ไปขั้นที่ 4) →</button>
                 </div>
               </div>
             `;
@@ -5060,7 +5745,7 @@
               <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
                 <div>
                   <div style="font-weight: 700; font-size: 14px; color: var(--brand);">
-                    ขั้นตอนที่ 4: ส่งกลับไปที่ธุรการโรงเรียน (รับหนังสือสั่งการคืนจากผู้อำนวยการ)
+                    ขั้นตอนที่ 4: ส่งกลับ${hasDep ? 'รองผู้อำนวยการ' : 'ธุรการโรงเรียน'} (รับหนังสือสั่งการคืนจากผู้อำนวยการ)
                   </div>
                   <div style="font-size: 12.8px; color: var(--ink-secondary); margin-top: 3px;">
                     ผู้อำนวยการโรงเรียนสั่งการแล้ว: <em>“${escapeHtml(t3Text.replace(/\n+/g, ' / '))}”</em> — ส่งหนังสือกลับมายังโต๊ะธุรการโรงเรียนเพื่อตรวจรับและเตรียมจัดเก็บเข้าระบบ
@@ -5068,7 +5753,7 @@
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                   <button type="button" class="btn btn-primary btn-sm" data-route-action="complete-4">
-                    ธุรการรับหนังสือคืนเรียบร้อย → ไปขั้นเก็บเข้าระบบ &amp; ส่งต่อ (ขั้นที่ 5) →
+                    ${hasDep ? 'รอง ผอ.' : 'ธุรการ'}รับหนังสือคืนเรียบร้อย → ไปขั้นแจ้งผู้เกี่ยวข้อง &amp; เก็บเข้าระบบ (ขั้นที่ 5) →
                   </button>
                 </div>
               </div>
@@ -5094,7 +5779,7 @@
               </div>
               <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-primary btn-sm" data-route-action="complete-5">
-                  เก็บหนังสือเข้าระบบสารบรรณ &amp; ส่งต่อให้ผู้รับผิดชอบดำเนินการ
+                  ส่งแจ้งเตือนผู้เกี่ยวข้อง &amp; เก็บหนังสือเข้าระบบสารบรรณ
                 </button>
               </div>
             `;
@@ -5128,6 +5813,8 @@
       }
 
       function renderStep5(doc) {
+        if (selectedKrubStampUid && !ksFindInst(doc, selectedKrubStampUid)) selectedKrubStampUid = '';
+        ksRenderEditor();
         if (!endorsePaperPreview) return;
         endorseDocChip.textContent = 'อ้างอิงเรื่อง: ' + doc.docNo;
 
@@ -5969,15 +6656,18 @@
         const norm = thaiDigitsToArabic(rawText)
           .replace(/\r\n/g, '\n')
           .replace(/[ \t]+/g, ' ')
+          // OCR often splits numbers: "256 9" -> "2569", "09.0 0 น." -> "09.00 น."
+          .replace(/(25\d) (\d)(?!\d)/g, '$1$2')
+          .replace(/(\d{1,2}) ?[.:] ?(\d) (\d) ?น\./g, '$1.$2$3 น.')
           .trim();
 
         const thaiMonthsPattern = '(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)';
 
         // 1. Extract Document Number (ที่ ...)
         let docNo = '';
-        const docNoMatch = norm.match(/ที่\s*([ก-ฮ]{1,6}\s*\d[\d./-]*(?:\s*\/\s*(?:ว\s*)?\d+)?)/);
+        const docNoMatch = norm.match(/ที่\s*([ก-ฮ]{1,6}\s*\d+(?:\s*[.\-]\s*\d+)*(?:\s*\/\s*(?:ว\s*)?\d+)?)/);
         if (docNoMatch) {
-          docNo = docNoMatch[1].replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '/').trim();
+          docNo = docNoMatch[1].replace(/\s+/g, ' ').replace(/\s*([./-])\s*/g, '$1').trim();
         } else {
           const orderMatch = norm.match(/(?:คำสั่ง|ประกาศ)[^\n]{0,40}?ที่\s*(\d+\s*\/\s*\d{2,4})/);
           if (orderMatch) docNo = 'คำสั่ง/ประกาศ ที่ ' + orderMatch[1].replace(/\s+/g, '');
@@ -6015,7 +6705,8 @@
         const attVal = (attMatch && attMatch[1].trim()) ? attMatch[1].trim() : 'ตามเอกสารที่อัปโหลดเข้าระบบ (' + file.name + ')';
 
         // 5. Extract Sender Agency & Signer
-        const agencyMatch = norm.match(/(สำนักงานเขตพื้นที่การศึกษา[^\n0-9]{2,45}(?:\s*เขต\s*\d+)?|สำนักงานคณะกรรมการ[^\n]{3,50}|สำนักงานศึกษาธิการจังหวัด[^\n]{2,40}|สำนักงานตรวจเงินแผ่นดิน[^\n]{2,40}|กระทรวง[^\n]{3,40}|กรม[^\n]{3,40}|เทศบาล[^\n]{3,40}|องค์การบริหารส่วน[^\n]{3,40}|วิทยาลัย[^\n]{3,40})/);
+        const agencyRx = /(สำนักงานเขตพื้นที่การศึกษา[^\n0-9]{2,45}(?:\s*เขต\s*\d+)?|สำนักงานคณะกรรมการ[^\n]{3,50}|สำนักงานศึกษาธิการจังหวัด[^\n]{2,40}|สำนักงานตรวจเงินแผ่นดิน[^\n]{2,40}|สำนักงาน[^\n0-9]{3,50}|กลุ่มเครือข่าย[^\n0-9]{2,40}|กระทรวง[^\n]{3,40}|กรม[^\n]{3,40}|เทศบาล[^\n]{3,40}|องค์การบริหารส่วน[^\n]{3,40}|วิทยาลัย[^\n]{3,40}|มหาวิทยาลัย[^\n]{3,40})/;
+        const agencyMatch = headerSlice.match(agencyRx) || norm.match(agencyRx) || headerSlice.match(/(โรงเรียน[^\n0-9]{2,40})/);
         const sender = agencyMatch ? agencyMatch[1].trim() : 'ส่วนราชการเจ้าของเรื่องตามเอกสารแนบ';
 
         const phoneMatch = norm.match(/(โทร\.?\s*[\d -]{6,22}(?:\s*ต่อ\s*\d+)?)/);
@@ -6029,11 +6720,23 @@
         const dueMatch = norm.match(dueRegex) || norm.match(new RegExp('ภายในวันที่\\s*(\\d{1,2}\\s*' + thaiMonthsPattern + '\\s*(?:พ\\.ศ\\.\\s*)?\\d{2,4})'));
         const relDueMatch = norm.match(/ภายใน\s*(\d+\s*วัน(?:ทำการ)?)/);
 
+        // Meeting / training / event invitations: date, time and place
+        const eventMatch = norm.match(new RegExp('(ประชุม|อบรม|สัมมนา|ร่วมงาน|ร่วมกิจกรรม)[\\s\\S]{0,250}?ในวัน\\S{0,12}\\s*(?:ที่\\s*)?(\\d{1,2}\\s*' + thaiMonthsPattern + '\\s*(?:พ\\.ศ\\.\\s*)?\\d{4})(?:\\s*(?:ตั้งแต่\\s*)?เวลา\\s*([\\d.:]+\\s*(?:-\\s*[\\d.:]+\\s*)?น\\.))?(?:\\s*ณ\\s*([^\\n]{3,80}))?'));
+        let eventAction = '';
+        if (eventMatch) {
+          const evDate = eventMatch[2].replace(/\s+/g, ' ').trim();
+          eventAction = `เข้าร่วม${eventMatch[1]} วันที่ ${evDate}` +
+            (eventMatch[3] ? ` เวลา ${eventMatch[3].replace(/\s+/g, ' ').trim()}` : '') +
+            (eventMatch[4] ? ` ณ ${eventMatch[4].trim()}` : '');
+        }
+
         let mainDueDate = 'ไม่ระบุวันครบกำหนดส่ง (แจ้งเพื่อทราบ/ถือปฏิบัติ)';
         if (dueMatch && dueMatch[1]) {
           mainDueDate = dueMatch[1].replace(/\s+/g, ' ').trim();
         } else if (relDueMatch && relDueMatch[1]) {
           mainDueDate = 'ภายใน ' + relDueMatch[1].trim();
+        } else if (eventMatch) {
+          mainDueDate = eventMatch[2].replace(/\s+/g, ' ').trim();
         }
 
         // 7. Extract Legal / Regulatory Citations
@@ -6080,6 +6783,8 @@
           }
         }
 
+        if (eventAction && actionItems.indexOf(eventAction) === -1) actionItems.unshift(eventAction);
+
         // Build Original Document Reader Pages (Visual Image + Extracted Text)
         const pagesObj = {};
         const textBlockHtml = norm
@@ -6110,7 +6815,7 @@
           dateLabel: mainDueDate,
           desc: dueMatch
             ? `กำหนดส่งงาน/รายงานตามหนังสือ ${docNo} ไปยัง ${sender}`
-            : `ดำเนินการแจ้งผู้เกี่ยวข้องและถือปฏิบัติตามหนังสือ ${docNo}`,
+            : (eventAction && !relDueMatch ? `วันจัดงาน: ${eventAction}` : `ดำเนินการแจ้งผู้เกี่ยวข้องและถือปฏิบัติตามหนังสือ ${docNo}`),
           hard: Boolean(dueMatch)
         });
 
@@ -6250,6 +6955,7 @@
           analyzedDoc.rawPdfBytes = rawPdfBytes;
           analyzedDoc.rawText = String(extractedText === '__KNOWN_DOC_2786__' ? '' : (extractedText || '')).slice(0, 20000);
           analyzedDoc.sourceFileName = fname;
+          analyzedDoc.receivedAt = new Date().toISOString();
 
           // Real AI pass with Claude (when this page runs inside Claude); regex result stays as fallback
           if (aiSample && extractedText !== '__KNOWN_DOC_2786__') {
@@ -6898,6 +7604,8 @@
         });
       }
 
+      ksWireUI();
+
       const btnResetStampRect = document.getElementById('btnResetStampRect');
       if (btnResetStampRect) {
         btnResetStampRect.addEventListener('click', function () {
@@ -6937,6 +7645,19 @@
         }
 
         function hitTestCanvas(pt) {
+          // 0. ตรายาง (drawn on top): the resize corner, then the body
+          for (let k = activeKrubStampRects.length - 1; k >= 0; k--) {
+            const kr = activeKrubStampRects[k].rect;
+            if (Math.abs(pt.x - (kr.x + kr.w + 3)) <= 11 && Math.abs(pt.y - (kr.y + kr.h + 3)) <= 11) {
+              return { mode: 'kstamp-resize', kstampUid: activeKrubStampRects[k].uid, cursor: 'nwse-resize' };
+            }
+          }
+          for (let k = activeKrubStampRects.length - 1; k >= 0; k--) {
+            const kr = activeKrubStampRects[k].rect;
+            if (pt.x >= kr.x - 3 && pt.x <= kr.x + kr.w + 3 && pt.y >= kr.y - 3 && pt.y <= kr.y + kr.h + 3) {
+              return { mode: 'kstamp-move', kstampUid: activeKrubStampRects[k].uid, cursor: 'move' };
+            }
+          }
           // 1. Digital signatures first (resize corner, then move)
           for (let s = activeCanvasSigRects.length - 1; s >= 0; s--) {
             const sr = activeCanvasSigRects[s];
@@ -6977,11 +7698,39 @@
           const pt = toCanvasCoords(e);
           const hit = hitTestCanvas(pt);
           if (!hit) {
-            if (selectedEndorseBoxKey) {
+            if (selectedEndorseBoxKey || selectedKrubStampUid) {
               selectedEndorseBoxKey = '';
+              selectedKrubStampUid = '';
+              ksRenderEditor();
               if (latestEndorseDataCache) drawStampedCanvasSync(doc, latestEndorseDataCache, true);
             }
             return;
+          }
+
+          if (hit.kstampUid) {
+            const inst = ksFindInst(doc, hit.kstampUid);
+            if (!inst) return;
+            e.preventDefault();
+            try { stampedDocCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+            const changed = selectedKrubStampUid !== inst.uid;
+            selectedKrubStampUid = inst.uid;
+            selectedEndorseBoxKey = '';
+            if (changed) ksRenderEditor();
+            const r0 = ksRect(inst) || { w: 100 };
+            dragResizeState = {
+              pointerId: e.pointerId,
+              mode: hit.mode,
+              kstampUid: inst.uid,
+              startPt: pt,
+              origStamp: { x: inst.x, y: inst.y, scale: inst.scale || 1, w: r0.w }
+            };
+            stampedDocCanvas.style.cursor = hit.cursor;
+            if (latestEndorseDataCache) drawStampedCanvasSync(doc, latestEndorseDataCache, true);
+            return;
+          }
+          if (selectedKrubStampUid) {
+            selectedKrubStampUid = '';
+            ksRenderEditor();
           }
 
           e.preventDefault();
@@ -7032,6 +7781,23 @@
           const orig = dragResizeState.origRect;
           const mode = dragResizeState.mode;
           const rect = dragResizeState.targetRect;
+
+          if (mode === 'kstamp-move' || mode === 'kstamp-resize') {
+            const inst = ksFindInst(doc, dragResizeState.kstampUid);
+            const o = dragResizeState.origStamp;
+            if (inst && o) {
+              if (mode === 'kstamp-move') {
+                const r = ksRect(inst) || { w: 50, h: 50 };
+                inst.x = Math.max(2, Math.min(PAGE_W - r.w - 2, Math.round(o.x + dx)));
+                inst.y = Math.max(2, Math.min(PAGE_H - r.h - 2, Math.round(o.y + dy)));
+              } else {
+                const ns = Math.max(0.5, Math.min(2.5, o.scale * (o.w + dx) / o.w));
+                inst.scale = Math.round(ns * 100) / 100;
+              }
+            }
+            if (latestEndorseDataCache) drawStampedCanvasSync(doc, latestEndorseDataCache, true);
+            return;
+          }
 
           if (mode === 'sig-move' && dragResizeState.tierKey && dragResizeState.origSigTr) {
             const tKey = dragResizeState.tierKey;
@@ -7086,9 +7852,11 @@
         function finishDragResize(e) {
           if (!dragResizeState) return;
           try { stampedDocCanvas.releasePointerCapture(dragResizeState.pointerId); } catch (err) {}
+          const wasStamp = Boolean(dragResizeState.kstampUid);
           dragResizeState = null;
 
           const doc = getActiveDoc();
+          if (wasStamp) scheduleSave();
           if (doc && doc.isStamped) {
             const cleanUrl = captureCleanStampedDataUrl(doc);
             if (cleanUrl) {
@@ -9415,7 +10183,1031 @@
       // Initial Render
       if (endDateInput) endDateInput.value = getActiveDoc().endorseDate || todayThai();
       renderAll();
-      loadSavedState();
+
+      // =====================================================================
+      // MULTI-USER LAYER — Login แยกบทบาท + เดินหนังสือตามสายงานผ่าน Google Apps Script
+      // ธุรการ → (รอง ผอ.) → ผอ. → ส่งกลับรอง ผอ./ธุรการ → แจ้งผู้เกี่ยวข้อง
+      // =====================================================================
+      const MU_API_URL = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec';
+      const MU_ROLE_LABEL = { clerk: 'เจ้าหน้าที่ธุรการ', deputy: 'รองผู้อำนวยการโรงเรียน', director: 'ผู้อำนวยการโรงเรียน', staff: 'ครู/บุคลากร' };
+      const MU_TIER_OF_ROLE = { clerk: 1, deputy: 2, director: 3 };
+      const MU_STAGE_ALLOWED = { clerk: [1], deputy: [2], director: [3], returned: [4, 5], distributed: [5, 6], filed: [6] };
+      const MU = {
+        user: null, token: '', settings: {}, directory: [], unread: 0,
+        knownIds: new Set(), saving: false, saveQueued: false, pollTimer: null, passNext: false,
+        lastSetSig: { tier1: null, tier2: null, tier3: null }, sigPushTimer: null
+      };
+
+      function muStore(k, v) {
+        try {
+          if (v === undefined) return localStorage.getItem(k);
+          if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+        } catch (err) { return null; }
+        return null;
+      }
+
+      async function muApi(action, data) {
+        let res;
+        try {
+          res = await fetch(MU_API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: MU.token }, data || {})) });
+        } catch (err) {
+          throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
+        }
+        let j;
+        try { j = await res.json(); } catch (err) { throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง'); }
+        if (!j.ok) {
+          const msg = j.error || 'เกิดข้อผิดพลาด';
+          if (/กรุณาเข้าสู่ระบบ|หมดเวลาการใช้งาน|ถูกระงับ/.test(msg) && action !== 'login') muLogout(msg);
+          const e = new Error(msg); e.conflict = /^CONFLICT/.test(msg); throw e;
+        }
+        return j.data;
+      }
+
+      function muHash(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+        return h.toString(36) + ':' + str.length;
+      }
+
+      function muStrip(d) {
+        const c = {};
+        Object.keys(d).forEach(k => { if (k.charAt(0) !== '_') c[k] = d[k]; });
+        return c;
+      }
+
+      function muSerialize(doc) {
+        return JSON.stringify(docsToJsonSafe([muStrip(doc)], false)[0]);
+      }
+
+      function muLite(doc) {
+        const lite = docsToJsonSafe([muStrip(doc)], true)[0];
+        let s = JSON.stringify(lite);
+        if (s.length > 45000) { lite.pages = { 1: '' }; s = JSON.stringify(lite); }
+        if (s.length > 45000) { lite.summaryActions = []; if (lite.routingFlow) lite.routingFlow.logs = []; s = JSON.stringify(lite); }
+        return s.length > 47000 ? '' : s;
+      }
+
+      function muFields(doc) {
+        return { docNo: doc.docNo, docDate: doc.docDate, fromAgency: doc.sender, subject: doc.subject, dueDate: doc.mainDueDate, toWhom: doc.toWhom || '' };
+      }
+
+      function muCanEdit(doc) {
+        if (!MU.user || doc._sample) return false;
+        return MU.user.isAdmin || MU.user.role !== 'staff';
+      }
+
+      function muDirFirst(role) { return MU.directory.find(u => u.role === role) || null; }
+      function muUserByName(name) {
+        const n = String(name || '').replace(/\s+/g, ' ').trim();
+        return MU.directory.find(u => u.name.replace(/\s+/g, ' ').trim() === n) || null;
+      }
+
+      // ---------- โครงหนังสือจากข้อมูลสรุปในเซิร์ฟเวอร์ ----------
+      function muDocFromSummary(s) {
+        let d = null;
+        if (s.lite) {
+          try { d = docsFromJson([JSON.parse(s.lite)])[0]; } catch (err) { d = null; }
+        }
+        if (!d) {
+          d = JSON.parse(JSON.stringify(initialDocuments[0]));
+          Object.assign(d, {
+            id: s.id, docNo: s.docNo || s.regNo, subject: s.subject, sender: s.fromAgency || '-', docDate: s.docDate || '',
+            mainDueDate: s.dueDate || 'ไม่ระบุวันครบกำหนดส่ง', tasks: [], deadlines: [], summaryActions: [], pages: { 1: '' },
+            assignedStaff: [], customEndorse: {}, routingFlow: null, isArchived: false, isStamped: false, stampedDataUrl: ''
+          });
+          (d.roles || []).forEach(r => { r.assignee = ''; r.acknowledged = false; });
+          d = normalizeDoc(d);
+          d._noPayload = true;
+        }
+        d._lite = true;
+        muApplySummary(d, s);
+        return d;
+      }
+
+      function muApplySummary(doc, s) {
+        doc._srv = s;
+        doc._rev = Number(s.rev) || 0;
+        muReconcileStage(doc);
+      }
+
+      function muReconcileStage(doc) {
+        const s = doc._srv; if (!s) return;
+        const rf = ensureRoutingFlow(doc);
+        const allowed = MU_STAGE_ALLOWED[s.stage] || [rf.currentStage];
+        if (allowed.indexOf(rf.currentStage) === -1) {
+          rf.currentStage = allowed[0];
+          if (s.originRole === 'deputy' && !rf.completedStages[1]) rf.completedStages[1] = 'ข้าม (รอง ผอ. ลงรับเอง)';
+        }
+        if (s.stage === 'filed') doc.isArchived = true;
+      }
+
+      function muApplyServerInfo(doc, full) {
+        doc._end = { 1: full.endorse1 || null, 2: full.endorse2 || null, 3: full.endorse3 || null };
+        (full.assignees || []).forEach(a => {
+          const local = (doc.assignedStaff || []).find(x => x.name.replace(/\s+/g, ' ').trim() === String(a.name).replace(/\s+/g, ' ').trim());
+          if (local) {
+            local.notified = true;
+            if (a.ackAt) { local.acknowledged = true; local.ackTime = local.ackTime || muTime(a.ackAt); }
+          }
+        });
+      }
+
+      function muTime(iso) {
+        const d = new Date(iso); if (isNaN(d)) return '';
+        return `${d.getDate()} ${TH_MONTHS_MU[d.getMonth()]} ${String(d.getFullYear() + 543).slice(2)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} น.`;
+      }
+      const TH_MONTHS_MU = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+      async function muEnsureFull(doc, force) {
+        if (!doc || doc._sample || !doc._srv || doc._loading) return;
+        if (!doc._lite && !force) return;
+        doc._loading = true;
+        setSaveStatus('กำลังโหลดหนังสือจากระบบกลาง...', 'on');
+        try {
+          const full = await muApi('getDocState', { id: doc.id });
+          let next = doc;
+          if (full.payload) {
+            try { next = docsFromJson([JSON.parse(full.payload)])[0]; } catch (err) { next = doc; }
+          }
+          next._lite = false; next._loading = false;
+          if (next !== doc) next._noPayload = false;
+          muApplySummary(next, full);
+          muApplyServerInfo(next, full);
+          next._syncedSig = muHash(muSerialize(next));
+          const idx = documents.findIndex(d => d.id === doc.id);
+          if (idx !== -1) documents[idx] = next;
+          if (activeDocId === next.id) {
+            customReasonEdited = false;
+            if (endDateInput) endDateInput.value = next.endorseDate || todayThai();
+          }
+          muRenderAllOrig();
+          setSaveStatus('ซิงก์กับระบบกลางแล้ว ' + getNowTimeShort(), 'on');
+          muApi('markRead', { docId: next.id }).then(n => { MU.unread = n; muUpdateHeader(); }).catch(() => {});
+        } catch (err) {
+          doc._loading = false;
+          showToast('โหลดหนังสือไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      // ---------- บันทึกขึ้นระบบกลาง (แทนการบันทึกในเครื่อง) ----------
+      const muOrigPersistNow = persistNow;
+      persistNow = async function () {
+        if (!MU.user) return muOrigPersistNow();
+        if (!stateLoaded) return;
+        if (MU.saving) { MU.saveQueued = true; return; }
+        MU.saving = true;
+        let changed = 0, failed = '';
+        try {
+          // ลบ
+          const ids = new Set(documents.map(d => d.id));
+          for (const id of Array.from(MU.knownIds)) {
+            if (!ids.has(id)) {
+              try { await muApi('deleteDoc', { id }); MU.knownIds.delete(id); changed++; }
+              catch (err) { failed = err.message; MU.knownIds.delete(id); }
+            }
+          }
+          for (const doc of documents.slice()) {
+            if (doc._sample || doc._lite || doc._loading) continue;
+            if (!doc._srv && doc.id === 'doc-2786') continue;
+            if (!doc._srv) {
+              if (MU.user.role !== 'clerk' && MU.user.role !== 'deputy') continue;
+              if (MU.user.role === 'deputy') {
+                const rf = ensureRoutingFlow(doc);
+                if (rf.currentStage < 2) { rf.currentStage = 2; rf.completedStages[1] = 'ข้าม (รอง ผอ. ลงรับเอง)'; }
+              }
+              const payload = muSerialize(doc);
+              try {
+                const r = await muApi('createDoc', { id: doc.id, fields: muFields(doc), payload, lite: muLite(doc) });
+                doc._srv = { id: r.id, regNo: r.regNo, stage: r.stage, holderRole: r.holderRole, originRole: MU.user.role, rev: r.rev, myTurn: true, stageLabel: '' };
+                doc._rev = r.rev; doc._syncedSig = muHash(payload);
+                MU.knownIds.add(doc.id);
+                const rf = ensureRoutingFlow(doc);
+                if (!rf.archiveRegNo) rf.archiveRegNo = r.regNo;
+                changed++;
+                showToast('ลงทะเบียนรับเข้าระบบกลางแล้ว เลขรับ ' + r.regNo);
+              } catch (err) { failed = err.message; }
+              continue;
+            }
+            if (!muCanEdit(doc)) continue;
+            const payload = muSerialize(doc);
+            const sig = muHash(payload);
+            if (sig === doc._syncedSig) continue;
+            try {
+              const r = await muApi('saveDocState', { id: doc.id, baseRev: doc._rev, payload, lite: muLite(doc), fields: muFields(doc) });
+              doc._rev = r.rev; if (doc._srv) doc._srv.rev = r.rev; doc._syncedSig = sig; changed++;
+            } catch (err) {
+              if (err.conflict) {
+                showToast('มีผู้อื่นแก้ไขหนังสือ "' + doc.subject + '" — โหลดฉบับล่าสุดแล้ว');
+                doc._lite = true; muEnsureFull(doc, true);
+              } else failed = err.message;
+            }
+          }
+          if (failed) setSaveStatus('บันทึกขึ้นระบบไม่สำเร็จ: ' + failed, 'warn');
+          else if (changed) setSaveStatus('บันทึกขึ้นระบบกลางแล้ว ' + getNowTimeShort(), 'on');
+        } finally {
+          MU.saving = false;
+          if (MU.saveQueued) { MU.saveQueued = false; setTimeout(persistNow, 300); }
+        }
+      };
+
+      scheduleSave = function () {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(persistNow, MU.user ? 2500 : 700);
+      };
+
+      async function muFlush() {
+        clearTimeout(saveTimer);
+        while (MU.saving) await new Promise(r => setTimeout(r, 150));
+        await persistNow();
+      }
+
+      window.addEventListener('beforeunload', function (e) {
+        if (!MU.user) return;
+        const dirty = documents.some(d => !d._lite && !d._sample && d._srv && muCanEdit(d) && muHash(muSerialize(d)) !== d._syncedSig);
+        if (dirty || MU.saving) { persistNow(); e.preventDefault(); e.returnValue = ''; }
+      });
+
+      // ---------- ห่อฟังก์ชันแสดงผลเดิม ----------
+      const muOrigRenderAll = renderAll;
+      function muRenderAllOrig() { muOrigRenderAll(); muAfterRender(); }
+      renderAll = function () {
+        muOrigRenderAll();
+        muAfterRender();
+        if (MU.user) muEnsureFull(getActiveDoc());
+      };
+
+      const muOrigRenderRegisterTable = renderRegisterTable;
+      renderRegisterTable = function () {
+        muOrigRenderRegisterTable();
+        if (MU.user) muDecorateRegister();
+      };
+
+      const muOrigDocMatchesFilter = docMatchesFilter;
+      docMatchesFilter = function (doc) {
+        if (registerFilter === 'mine') return Boolean(doc._srv && doc._srv.myTurn);
+        return muOrigDocMatchesFilter(doc);
+      };
+
+      const muOrigRenderStep5 = renderStep5;
+      renderStep5 = function (doc) {
+        if (MU.user) muPrepareTiers(doc);
+        muOrigRenderStep5(doc);
+        if (MU.user) muLockTiers(doc);
+      };
+
+      const muOrigSavePersonnel = savePersonnelSettings;
+      savePersonnelSettings = function () {
+        muOrigSavePersonnel();
+        if (!MU.user) return;
+        const tier = MU_TIER_OF_ROLE[MU.user.role];
+        if (!tier) return;
+        const key = 'tier' + tier;
+        const cur = schoolPersonnel.signatures[key] || '';
+        if (cur && cur !== MU.lastSetSig[key] && cur !== MU.user.signature) {
+          clearTimeout(MU.sigPushTimer);
+          MU.sigPushTimer = setTimeout(() => muPushSignature(cur), 800);
+        }
+      };
+
+      async function muPushSignature(dataUrl) {
+        try {
+          const small = await muShrinkImage(dataUrl);
+          MU.user = await muApi('saveProfile', { signature: small });
+          MU.lastSetSig['tier' + MU_TIER_OF_ROLE[MU.user.role]] = MU.user.signature;
+          showToast('บันทึกลายเซ็นของท่านเข้าโปรไฟล์ในระบบกลางแล้ว');
+        } catch (err) { showToast('บันทึกลายเซ็นไม่สำเร็จ: ' + err.message); }
+      }
+
+      function muShrinkImage(dataUrl) {
+        return new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => {
+            let s = Math.min(1, 360 / img.width, 140 / img.height);
+            let out = '';
+            for (let i = 0; i < 4; i++) {
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              out = c.toDataURL('image/png');
+              if (out.length < 46000) break;
+              s *= 0.7;
+            }
+            resolve(out);
+          };
+          img.onerror = () => resolve('');
+          img.src = dataUrl;
+        });
+      }
+
+      // ชื่อ ตำแหน่ง และลายเซ็นของแต่ละระดับ มาจากผู้ที่เกษียนจริง / ผู้ใช้ตามบทบาท
+      function muPrepareTiers(doc) {
+        const end = doc._end || {};
+        const me = MU.user, myTier = MU_TIER_OF_ROLE[me.role];
+        const defs = { 1: ['clerk', 'clerkName', 'clerkPos', endTier1Name], 2: ['deputy', 'deputyName', 'deputyPos', endTier2Name], 3: ['director', 'directorName', 'directorPos', endTier3Name] };
+        [1, 2, 3].forEach(n => {
+          const [role, nameKey, posKey, nameInput] = defs[n];
+          const e = end[n];
+          const person = e ? { name: e.name, position: e.position } : (myTier === n ? { name: me.name, position: me.position } : muDirFirst(role));
+          if (person) {
+            schoolPersonnel[nameKey] = person.name || '';
+            schoolPersonnel[posKey] = person.position || MU_ROLE_LABEL[role];
+          }
+          if (nameInput) nameInput.value = person ? person.name : '';
+          const sig = e ? (e.signature || '') : (myTier === n ? (me.signature || '') : '');
+          schoolPersonnel.signatures['tier' + n] = sig;
+          MU.lastSetSig['tier' + n] = sig;
+        });
+        schoolPersonnel.hasDeputy = Boolean(MU.settings.hasDeputy);
+      }
+
+      function muLockTiers(doc) {
+        const s = doc._srv, me = MU.user, myTier = MU_TIER_OF_ROLE[me.role];
+        [1, 2, 3].forEach(n => {
+          const box = document.getElementById('tier' + n + 'ConfigBox');
+          if (!box) return;
+          const editable = doc._sample || (s && myTier === n && s.stage === me.role && s.holderRole === me.role);
+          box.classList.toggle('mu-locked', !editable);
+          box.querySelectorAll('input, textarea, select, button').forEach(el => {
+            if (el.id === 'chkHasDeputyInline') { el.disabled = !me.isAdmin; return; }
+            if (el.id === 'endTier1Name' || el.id === 'endTier2Name' || el.id === 'endTier3Name') { el.readOnly = true; return; }
+            el.disabled = !editable;
+          });
+          let note = box.querySelector('.mu-tier-note');
+          if (!editable) {
+            if (!note) { note = document.createElement('div'); note.className = 'mu-tier-note'; box.insertBefore(note, box.firstChild); }
+            const e = (doc._end || {})[n];
+            note.textContent = e ? `เกษียนแล้วโดย ${e.name} (${e.date || ''}) — แก้ไขได้เฉพาะผู้เกษียน` : `ระดับนี้แก้ไขได้เฉพาะ${MU_ROLE_LABEL[['', 'clerk', 'deputy', 'director'][n]]}เมื่อหนังสือถึงขั้นตอนของตน`;
+          } else if (note) note.remove();
+        });
+      }
+
+      function muDecorateRegister() {
+        document.querySelectorAll('#docRegisterBody tr[data-doc-id]').forEach(tr => {
+          const doc = documents.find(d => d.id === tr.getAttribute('data-doc-id'));
+          if (!doc) return;
+          const cell = tr.children[1]; if (!cell || cell.querySelector('.mu-row-tag')) return;
+          const s = doc._srv;
+          const tag = document.createElement('div');
+          tag.className = 'mu-row-tag';
+          if (doc._sample) tag.innerHTML = '<span class="mu-pill">หนังสือตัวอย่าง (ไม่บันทึกขึ้นระบบ)</span>';
+          else if (!s) tag.innerHTML = '<span class="mu-pill warn">ยังไม่ได้บันทึกขึ้นระบบกลาง</span>';
+          else {
+            const where = (s.stage === 'distributed' || s.stage === 'filed') ? s.stageLabel : `อยู่ที่ ${MU_ROLE_LABEL[s.holderRole] || '-'}`;
+            tag.innerHTML = `<span class="mu-pill">ทะเบียนรับ ${escapeHtml(s.regNo || '')}</span> <span class="mu-pill ${s.myTurn ? 'turn' : ''}">${s.myTurn ? (MU.user.role === 'staff' ? '● รอท่านกดรับทราบ' : '● รอท่านดำเนินการ') : escapeHtml(where)}</span>`;
+          }
+          cell.appendChild(tag);
+          const del = tr.querySelector('.btn-delete-doc');
+          if (del && !muCanDelete(doc)) del.style.display = 'none';
+        });
+      }
+
+      function muCanDelete(doc) {
+        if (!MU.user) return true;
+        if (doc._sample) return false;
+        if (MU.user.isAdmin) return true;
+        const s = doc._srv;
+        return !s || (s.originRole === MU.user.role && s.stage === MU.user.role && !(s.levels || []).some(Boolean));
+      }
+
+      function muAfterRender() {
+        if (!MU.user) return;
+        muRenderBanner();
+        muUpdateHeader();
+      }
+
+      // ---------- แถบสถานะเหนือส่วนที่ 1 ----------
+      function muRenderBanner() {
+        let el = document.getElementById('muDocBanner');
+        const sec1 = document.getElementById('sec-step1');
+        if (!el && sec1) { el = document.createElement('div'); el.id = 'muDocBanner'; sec1.parentNode.insertBefore(el, sec1); }
+        if (!el) return;
+        const doc = getActiveDoc(); const s = doc._srv; const me = MU.user;
+        if (doc._sample) { el.innerHTML = '<div class="mu-banner">นี่คือหนังสือตัวอย่างของระบบ ยังไม่มีหนังสือในระบบกลาง' + (me.role === 'clerk' || me.role === 'deputy' ? ' — กด "อัปโหลดหนังสือราชการใหม่" เพื่อลงรับหนังสือฉบับแรก' : '') + '</div>'; return; }
+        if (!s) { el.innerHTML = '<div class="mu-banner warn">กำลังบันทึกหนังสือฉบับนี้ขึ้นระบบกลาง...</div>'; return; }
+        let action = '';
+        if (me.role === 'staff') {
+          const mine = s.myAck !== undefined && (doc.assignedStaff || []).some(a => muUserByName(a.name) && muUserByName(a.name).id === me.id);
+          action = s.myTurn
+            ? `<button type="button" class="btn btn-primary btn-sm" id="muAckBtn">✓ กดรับทราบหนังสือ</button>`
+            : (s.myAck ? `<span class="mu-pill turn">รับทราบแล้ว ${escapeHtml(muTime(s.myAck))}</span>` : (mine ? '' : ''));
+        } else if (s.myTurn) {
+          const hint = { clerk: 'ตรวจข้อความเกษียน ① ในส่วนที่ 5 แล้วกดปุ่มส่งต่อในแถบสายงาน', deputy: 'พิมพ์ความเห็น ② ในส่วนที่ 5 แล้วกด "เสนอต่อผู้อำนวยการ" หรือส่งคืนธุรการ', director: 'เลือกคำวินิจฉัยและพิมพ์คำสั่งการ ③ ในส่วนที่ 5 แล้วกด "ลงนามสั่งการ"' }[s.stage]
+            || 'ผู้อำนวยการสั่งการแล้ว — เลือกผู้รับผิดชอบในส่วนที่ 2 แล้วทำขั้นที่ 4–5 ในส่วนที่ 5 ระบบจะแจ้งเตือนผู้เกี่ยวข้องให้อัตโนมัติ';
+          action = `<button type="button" class="btn btn-primary btn-sm" id="muGoStep5">ไปที่ส่วนที่ 5 →</button><div class="mu-hint">${escapeHtml(hint)}</div>`;
+        }
+        el.innerHTML = `<div class="mu-banner ${s.myTurn ? 'turn' : ''}">
+          <div><strong>ทะเบียนรับ ${escapeHtml(s.regNo || '')}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
+          <div class="mu-banner-actions">${action}</div></div>`;
+        const ack = document.getElementById('muAckBtn');
+        if (ack) ack.onclick = async () => {
+          ack.disabled = true;
+          try {
+            const r = await muApi('acknowledge', { id: doc.id });
+            s.myTurn = false; s.myAck = r.ackAt; s.ackCount = (s.ackCount || 0) + 1;
+            const local = (doc.assignedStaff || []).find(a => a.name.replace(/\s+/g, ' ').trim() === me.name.replace(/\s+/g, ' ').trim());
+            if (local) { local.acknowledged = true; local.ackTime = muTime(r.ackAt); }
+            showToast('บันทึกการรับทราบเรียบร้อย'); muRefreshList(); muRenderAllOrig();
+          } catch (err) { ack.disabled = false; showToast(err.message); }
+        };
+        const g5 = document.getElementById('muGoStep5');
+        if (g5) g5.onclick = () => { const s5 = document.getElementById('sec-step5'); if (s5) s5.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      }
+
+      // ---------- ตรวจสิทธิ์ปุ่มสายงาน แล้วส่งต่อผ่านเซิร์ฟเวอร์ ----------
+      function muRouteCheck(action, doc) {
+        const s = doc._srv, me = MU.user;
+        if (doc._sample) return '';
+        if (!s) return 'หนังสือยังไม่ได้บันทึกขึ้นระบบกลาง กรุณารอสักครู่';
+        const need = {
+          'complete-1': ['clerk', ['clerk']], 'return-to-1': ['deputy', ['deputy']], 'complete-2': ['deputy', ['deputy']],
+          'return-from-3': ['director', ['director']], 'complete-3': ['director', ['director']],
+          'complete-4': [null, ['returned', 'distributed']], 'complete-5': [null, ['returned', 'distributed']]
+        }[action];
+        if (!need) return '';
+        const [role, stages] = need;
+        if (stages.indexOf(s.stage) === -1) return `ขั้นตอนนี้ยังไม่ถึง — หนังสืออยู่ที่${s.holderLabel || s.stageLabel}`;
+        if (role && me.role !== role) return `ขั้นตอนนี้เป็นของ${MU_ROLE_LABEL[role]} (ท่านเข้าระบบในฐานะ${MU_ROLE_LABEL[me.role]})`;
+        if (!role && me.role !== s.holderRole) return `ขั้นตอนนี้เป็นของ${MU_ROLE_LABEL[s.holderRole]}`;
+        return '';
+      }
+
+      function muNotifiedText(list) {
+        return (list || []).map(n => n.name + ([n.email === 'ok' && 'อีเมล', n.line === 'ok' && 'LINE', n.telegram === 'ok' && 'Telegram'].filter(Boolean).length
+          ? ' (' + [n.email === 'ok' && 'อีเมล', n.line === 'ok' && 'LINE', n.telegram === 'ok' && 'Telegram'].filter(Boolean).join(', ') + ')' : '')).join(', ');
+      }
+
+      async function muServerRoute(action, doc) {
+        const s = doc._srv;
+        const dateTxt = endDateInput ? endDateInput.value.trim() : '';
+        const tierText = n => { const el = document.getElementById('endTier' + n + 'CustomText'); return (el && el.value.trim()) || (doc.customEndorse && doc.customEndorse['t' + n + 'Text']) || 'เกษียนตามรายละเอียดในหนังสือ'; };
+        let r = null, msg = '';
+        if (action === 'complete-1' || action === 'complete-2' || action === 'complete-3') {
+          const lvl = Number(action.slice(-1));
+          r = await muApi('endorse', { id: doc.id, text: tierText(lvl), date: dateTxt, option: lvl === 3 && endTier3Mode ? endTier3Mode.value : '', useSignature: true });
+          msg = 'ส่งต่อแล้ว' + (r.notified && r.notified.length ? ' — แจ้งเตือน ' + muNotifiedText(r.notified) : '');
+          doc._end = doc._end || {};
+          doc._end[lvl] = { name: MU.user.name, position: MU.user.position, signature: MU.user.signature, date: dateTxt };
+        } else if (action === 'return-to-1' || action === 'return-from-3') {
+          const noteEl = document.getElementById('rfReturnNoteInput');
+          r = await muApi('sendBack', { id: doc.id, note: noteEl ? noteEl.value.trim() : '' });
+          msg = 'ส่งกลับแล้ว' + (r.notified && r.notified.length ? ' — แจ้งเตือน ' + muNotifiedText(r.notified) : '');
+        } else if (action === 'complete-5') {
+          const staff = doc.assignedStaff || [];
+          const ids = [], missing = [];
+          staff.forEach(a => { const u = muUserByName(a.name); if (u) { if (ids.indexOf(u.id) === -1) ids.push(u.id); } else missing.push(a.name); });
+          if (!ids.length) throw new Error('ยังไม่ได้เลือกผู้รับผิดชอบที่มีบัญชีในระบบ — เลือกรายชื่อในส่วนที่ 2 ก่อน');
+          const rf = ensureRoutingFlow(doc);
+          const note = [rf.archiveFolder ? 'แฟ้ม: ' + rf.archiveFolder : '', staff.map(a => a.name + ' — ' + a.duty).join(', ')].filter(Boolean).join(' | ');
+          r = await muApi('distribute', { id: doc.id, userIds: ids, note, notifyEndorsers: true });
+          const f = await muApi('fileDoc', { id: doc.id });
+          r.rev = f.rev; r.stage = f.stage;
+          msg = 'แจ้งผู้เกี่ยวข้องแล้ว: ' + muNotifiedText(r.notified) + (missing.length ? ` — ไม่มีบัญชีในระบบ จึงไม่ได้รับแจ้ง: ${missing.join(', ')}` : '');
+        }
+        if (r) {
+          if (r.rev) doc._rev = r.rev;
+          if (r.stage) { s.stage = r.stage; s.holderRole = r.holderRole || s.holderRole; }
+          s.myTurn = (r.holderRole || s.holderRole) === MU.user.role && s.stage !== 'filed' && s.stage !== 'distributed';
+        }
+        return msg;
+      }
+
+      if (routingActionPanelEl) {
+        routingActionPanelEl.addEventListener('click', function (e) {
+          if (!MU.user) return;
+          if (MU.passNext) { MU.passNext = false; return; }
+          const btn = e.target.closest('[data-route-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-route-action');
+          const doc = getActiveDoc();
+          e.stopImmediatePropagation(); e.preventDefault();
+          if (doc._sample) { MU.passNext = true; btn.click(); return; }
+          const why = muRouteCheck(action, doc);
+          if (why) { showToast(why); return; }
+          if (action === 'complete-4') { MU.passNext = true; btn.click(); return; }
+          btn.disabled = true;
+          const oldTxt = btn.textContent;
+          btn.textContent = 'กำลังส่งเข้าระบบกลาง...';
+          (async () => {
+            try {
+              await muFlush();
+              const msg = await muServerRoute(action, doc);
+              btn.disabled = false; btn.textContent = oldTxt;
+              MU.passNext = true; btn.click();      // ให้โค้ดเดิมเลื่อนขั้นตอนบนหน้าเว็บ
+              doc._syncedSig = '';                   // บังคับบันทึกสถานะใหม่
+              scheduleSave();
+              showToast(msg);
+              muRefreshList();
+            } catch (err) {
+              btn.disabled = false; btn.textContent = oldTxt;
+              showToast(err.conflict ? 'มีผู้อื่นแก้ไขหนังสือนี้ก่อน กรุณาลองอีกครั้ง' : err.message);
+              if (err.conflict) { doc._lite = true; muEnsureFull(doc, true); }
+            }
+          })();
+        }, true);
+      }
+
+      if (routingStepperBarEl) {
+        routingStepperBarEl.addEventListener('click', function (e) {
+          if (!MU.user || MU.user.isAdmin || getActiveDoc()._sample) return;
+          if (e.target.closest('button[data-jump-stage]')) { e.stopImmediatePropagation(); showToast('ขั้นตอนเปลี่ยนได้ด้วยปุ่มส่งต่อตามสายงานเท่านั้น'); }
+        }, true);
+      }
+      if (btnResetRoutingFlowEl) {
+        btnResetRoutingFlowEl.addEventListener('click', function (e) {
+          if (!MU.user || MU.user.isAdmin || getActiveDoc()._sample) return;
+          e.stopImmediatePropagation(); showToast('เริ่มสายงานใหม่ได้เฉพาะผู้ดูแลระบบ');
+        }, true);
+      }
+      docRegisterBody.addEventListener('click', function (e) {
+        const del = e.target.closest('.btn-delete-doc');
+        if (!del || !MU.user) return;
+        const doc = documents.find(d => d.id === del.getAttribute('data-delete-doc-id'));
+        if (doc && !muCanDelete(doc)) { e.stopImmediatePropagation(); showToast('ลบได้เฉพาะผู้ดูแลระบบ หรือผู้ลงรับก่อนเกษียนส่งต่อ'); }
+      }, true);
+      const muChkDep = document.getElementById('chkHasDeputyInline');
+      if (muChkDep) {
+        muChkDep.addEventListener('change', async function () {
+          if (!MU.user || !MU.user.isAdmin) return;
+          try { await muApi('saveSettings', { settings: { hasDeputy: this.checked } }); MU.settings.hasDeputy = this.checked; showToast('บันทึกการตั้งค่า "มีรอง ผอ." ในระบบกลางแล้ว'); }
+          catch (err) { showToast(err.message); }
+        });
+      }
+
+      // ---------- หัวเว็บ: ผู้ใช้ / แจ้งเตือน / เมนู ----------
+      function muBuildHeader() {
+        const actions = document.querySelector('.header-actions');
+        if (!actions || document.getElementById('muUserBar')) return;
+        const bar = document.createElement('div');
+        bar.id = 'muUserBar';
+        bar.innerHTML = `
+          <button type="button" class="btn btn-header-outline" id="muBell" title="การแจ้งเตือน">🔔 <span id="muBellCount"></span></button>
+          <button type="button" class="btn btn-header-outline" id="muMenuBtn"><span id="muWho"></span> ▾</button>
+          <div id="muMenu" class="mu-menu" hidden>
+            <button type="button" data-mu="profile">โปรไฟล์ / ลายเซ็น / ผูก LINE-Telegram</button>
+            <button type="button" data-mu="users" class="mu-admin-only">จัดการผู้ใช้</button>
+            <button type="button" data-mu="settings" class="mu-admin-only">ตั้งค่าระบบและการแจ้งเตือน</button>
+            <button type="button" data-mu="logout">ออกจากระบบ</button>
+          </div>
+          <div id="muNotif" class="mu-menu mu-notif" hidden></div>`;
+        actions.insertBefore(bar, actions.firstChild);
+        document.getElementById('muMenuBtn').onclick = ev => { ev.stopPropagation(); muToggle('muMenu'); };
+        document.getElementById('muBell').onclick = ev => { ev.stopPropagation(); muOpenNotif(); };
+        bar.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => {
+          muToggle('muMenu', false);
+          ({ profile: muOpenProfile, users: muOpenUsers, settings: muOpenSettings, logout: () => muLogout() })[b.getAttribute('data-mu')]();
+        });
+        document.addEventListener('click', ev => {
+          ['muMenu', 'muNotif'].forEach(id => { const m = document.getElementById(id); if (m && !m.hidden && !m.contains(ev.target)) m.hidden = true; });
+        });
+        // ปุ่มกรอง "งานรอฉัน"
+        const fg = document.querySelector('#sec-register .filter-group');
+        if (fg && !fg.querySelector('[data-filter="mine"]')) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'filter-btn'; b.setAttribute('data-filter', 'mine'); b.id = 'muMineFilter';
+          b.textContent = 'งานรอฉัน';
+          b.addEventListener('click', function () { registerFilter = 'mine'; syncRegisterFilterButtons(); renderRegisterTable(); });
+          fg.insertBefore(b, fg.firstChild);
+        }
+      }
+
+      function muToggle(id, force) {
+        const m = document.getElementById(id); if (!m) return;
+        m.hidden = force === undefined ? !m.hidden : !force;
+      }
+
+      function muUpdateHeader() {
+        const who = document.getElementById('muWho');
+        if (who) who.textContent = `${MU.user.name} · ${MU_ROLE_LABEL[MU.user.role]}${MU.user.isAdmin ? ' · ผู้ดูแล' : ''}`;
+        const c = document.getElementById('muBellCount');
+        if (c) c.innerHTML = MU.unread ? `<span class="mu-count">${MU.unread}</span>` : '';
+        const mine = documents.filter(d => d._srv && d._srv.myTurn).length;
+        const mf = document.getElementById('muMineFilter');
+        if (mf) mf.textContent = mine ? `งานรอฉัน (${mine})` : 'งานรอฉัน';
+        const foot = document.getElementById('registerFootNote');
+        if (foot) foot.textContent = `ข้อมูลเก็บในระบบกลาง (Google Sheet) ของโรงเรียน${MU.settings.schoolName ? ' — ' + MU.settings.schoolName : ''} · แสดงเฉพาะหนังสือที่เกี่ยวข้องกับท่าน`;
+        const ch = document.getElementById('saveStatusChip'); if (ch) ch.title = 'สถานะการบันทึกขึ้นระบบกลาง';
+      }
+
+      async function muOpenNotif() {
+        const p = document.getElementById('muNotif');
+        if (!p.hidden) { p.hidden = true; return; }
+        p.hidden = false;
+        p.innerHTML = '<div class="mu-n-item">กำลังโหลด...</div>';
+        try {
+          const list = await muApi('listNotifications');
+          p.innerHTML = `<div class="mu-n-head"><strong>การแจ้งเตือน</strong><button type="button" class="btn btn-secondary btn-sm" id="muReadAll">อ่านทั้งหมด</button></div>` +
+            (list.length ? list.map(n => `<div class="mu-n-item ${n.readAt ? '' : 'unread'}" data-id="${escapeHtml(n.id)}" data-doc="${escapeHtml(n.docId)}"><strong>${escapeHtml(n.title)}</strong><div>${escapeHtml(n.message)}</div><small>${escapeHtml(muTime(n.createdAt))}</small></div>`).join('')
+              : '<div class="mu-n-item">ยังไม่มีการแจ้งเตือน</div>');
+          document.getElementById('muReadAll').onclick = async ev => { ev.stopPropagation(); MU.unread = await muApi('markRead', { all: true }); muUpdateHeader(); p.hidden = true; };
+          p.querySelectorAll('.mu-n-item[data-id]').forEach(it => it.onclick = async () => {
+            p.hidden = true;
+            try { MU.unread = await muApi('markRead', { id: it.getAttribute('data-id') }); muUpdateHeader(); } catch (err) {}
+            const id = it.getAttribute('data-doc');
+            if (id) muSelectDoc(id, true);
+          });
+        } catch (err) { p.innerHTML = `<div class="mu-n-item">${escapeHtml(err.message)}</div>`; }
+      }
+
+      async function muSelectDoc(id, scroll) {
+        if (!documents.some(d => d.id === id)) await muRefreshList();
+        if (!documents.some(d => d.id === id)) { showToast('ไม่พบหนังสือ หรือท่านไม่มีสิทธิ์เปิด'); return; }
+        activeDocId = id; activePage = '1'; customReasonEdited = false;
+        renderAll();
+        if (scroll) {
+          const doc = getActiveDoc();
+          const target = doc._srv && doc._srv.myTurn && MU.user.role !== 'staff' ? 'sec-step5' : 'sec-step1';
+          setTimeout(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+        }
+      }
+
+      // ---------- โหลด / รีเฟรชรายการหนังสือ ----------
+      async function muRefreshList(initial) {
+        const list = await muApi('listDocs', { box: 'all', withLite: true });
+        const byId = {}; list.forEach(s => { byId[s.id] = s; });
+        // ครั้งแรกเริ่มจากรายการว่าง (ไม่นำหนังสือตัวอย่างในหน้าเว็บขึ้นระบบ)
+        let docs = initial ? [] : documents.filter(d => !d._sample && d.id !== 'doc-2786' && (byId[d.id] || !d._srv));
+        docs.forEach(d => {
+          const s = byId[d.id]; if (!s) return;
+          const newer = Number(s.rev) > Number(d._rev || 0);
+          if (!d._lite && newer) {
+            const dirty = muHash(muSerialize(d)) !== d._syncedSig;
+            if (!dirty) { d._lite = true; }
+          }
+          if (d._lite && newer && s.lite) {
+            const fresh = muDocFromSummary(s);
+            Object.keys(d).forEach(k => delete d[k]); Object.assign(d, fresh);
+          } else {
+            const keepTurn = d._srv;
+            muApplySummary(d, Object.assign({}, keepTurn || {}, s));
+          }
+        });
+        list.forEach(s => { if (!docs.some(d => d.id === s.id)) docs.push(muDocFromSummary(s)); });
+        docs.sort((a, b) => String((b._srv || {}).receivedAt || '9').localeCompare(String((a._srv || {}).receivedAt || '9')));
+        MU.knownIds = new Set(list.map(s => s.id));
+        if (!docs.length) {
+          const sample = JSON.parse(JSON.stringify(initialDocuments[0]));
+          sample._sample = true;
+          docs = [normalizeDoc(sample)];
+        }
+        documents = docs;
+        if (initial || !documents.some(d => d.id === activeDocId)) {
+          const mine = documents.find(d => d._srv && d._srv.myTurn);
+          activeDocId = (mine || documents[0]).id;
+        }
+        const active = getActiveDoc();
+        if (active && active._lite) muEnsureFull(active);
+        muRenderAllOrig();
+        return list;
+      }
+
+      async function muPoll() {
+        if (!MU.user || document.hidden) return;
+        try {
+          const me = await muApi('me');
+          MU.user = me.user; MU.settings = me.settings; MU.directory = me.directory || MU.directory; MU.unread = me.unread;
+          if (!MU.saving) await muRefreshList();
+          else muUpdateHeader();
+        } catch (err) {}
+      }
+
+      // ---------- เข้าสู่ระบบ ----------
+      function muApplyPersonnelFromDirectory() {
+        const dir = MU.directory;
+        const first = r => dir.find(u => u.role === r);
+        const c = first('clerk'), dp = first('deputy'), dr = first('director');
+        schoolPersonnel.hasDeputy = Boolean(MU.settings.hasDeputy);
+        schoolPersonnel.clerkName = c ? c.name : ''; schoolPersonnel.clerkPos = (c && c.position) || 'เจ้าหน้าที่ธุรการ';
+        schoolPersonnel.deputyName = dp ? dp.name : ''; schoolPersonnel.deputyPos = (dp && dp.position) || 'รองผู้อำนวยการโรงเรียน';
+        schoolPersonnel.directorName = dr ? dr.name : ''; schoolPersonnel.directorPos = (dr && dr.position) || 'ผู้อำนวยการโรงเรียน';
+        schoolPersonnel.staffRoster = dir.map(u => ({ id: 'u-' + u.id, name: u.name, position: u.position || MU_ROLE_LABEL[u.role] }));
+        if (MU.settings.schoolName && !schoolPersonnel.school.name) schoolPersonnel.school.name = MU.settings.schoolName;
+        muOrigSavePersonnel();
+        if (endTier1Name) endTier1Name.value = schoolPersonnel.clerkName;
+        if (endTier2Name) endTier2Name.value = schoolPersonnel.deputyName;
+        if (endTier3Name) endTier3Name.value = schoolPersonnel.directorName;
+      }
+
+      async function muOnLogin(r) {
+        MU.user = r.user; MU.settings = r.settings || {}; MU.directory = r.directory || [];
+        if (r.token) { MU.token = r.token; muStore('saraban.mu.token', r.token); }
+        const ov = document.getElementById('muLogin'); if (ov) ov.remove();
+        document.body.classList.remove('mu-guest');
+        document.body.classList.add('mu-in', 'mu-role-' + MU.user.role);
+        document.body.classList.toggle('mu-admin', Boolean(MU.user.isAdmin));
+        document.body.classList.toggle('mu-no-deputy', !MU.settings.hasDeputy);
+        muBuildHeader();
+        muApplyPersonnelFromDirectory();
+        setSaveStatus('กำลังโหลดหนังสือจากระบบกลาง...', 'on');
+        try {
+          await muRefreshList(true);
+          stateLoaded = true;
+          setSaveStatus(`เชื่อมต่อระบบกลางแล้ว (${documents.filter(d => !d._sample).length} เรื่อง)`, 'on');
+        } catch (err) {
+          setSaveStatus('โหลดหนังสือไม่สำเร็จ: ' + err.message, 'warn');
+        }
+        try { const me = await muApi('me'); MU.unread = me.unread; muUpdateHeader(); } catch (err) {}
+        clearInterval(MU.pollTimer);
+        MU.pollTimer = setInterval(muPoll, 60000);
+        const qd = new URLSearchParams(location.search).get('doc');
+        if (qd) { history.replaceState(null, '', location.pathname); muSelectDoc(qd, true); }
+        muOfferLocalImport();
+      }
+
+      function muLogout(reason) {
+        muStore('saraban.mu.token', null);
+        MU.token = ''; MU.user = null;
+        clearInterval(MU.pollTimer);
+        location.href = location.pathname + (reason ? '?msg=' + encodeURIComponent(reason) : '');
+      }
+
+      function muLoginShell(inner) {
+        let ov = document.getElementById('muLogin');
+        if (!ov) { ov = document.createElement('div'); ov.id = 'muLogin'; document.body.appendChild(ov); }
+        ov.innerHTML = `<div class="mu-login-card">
+          <div class="mu-login-brand"><div class="brand-icon" aria-hidden="true">📄</div><div><div class="mu-login-title">ระบบสารบรรณอัจฉริยะ</div><div class="mu-login-sub">${escapeHtml(MU.settings.schoolName || 'AI Official Document System')}</div></div></div>${inner}</div>`;
+        return ov;
+      }
+
+      function muRoleOptions(sel) {
+        return Object.keys(MU_ROLE_LABEL).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${MU_ROLE_LABEL[k]}</option>`).join('');
+      }
+
+      function muRenderLogin(err) {
+        const ov = muLoginShell(`
+          ${err ? `<div class="mu-error">${escapeHtml(err)}</div>` : ''}
+          <form id="muLoginForm">
+            <label class="mu-f">ชื่อผู้ใช้<input class="input-field" id="muUser" autocomplete="username" autocapitalize="none"></label>
+            <label class="mu-f">รหัสผ่าน<input class="input-field" id="muPass" type="password" autocomplete="current-password"></label>
+            <button type="submit" class="btn btn-primary" id="muLoginBtn" style="width:100%;justify-content:center;margin-top:6px">เข้าสู่ระบบ</button>
+          </form>
+          <p class="mu-small">เจ้าหน้าที่ธุรการ · รองผู้อำนวยการ · ผู้อำนวยการ · ครู ใช้บัญชีที่ผู้ดูแลระบบสร้างให้</p>`);
+        ov.querySelector('#muLoginForm').onsubmit = async ev => {
+          ev.preventDefault();
+          const b = ov.querySelector('#muLoginBtn'); b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ...';
+          try { await muOnLogin(await muApi('login', { username: ov.querySelector('#muUser').value, password: ov.querySelector('#muPass').value })); }
+          catch (e) { muRenderLogin(e.message); }
+        };
+        setTimeout(() => { const u = document.getElementById('muUser'); if (u) u.focus(); }, 50);
+      }
+
+      function muRenderSetup(err) {
+        const ov = muLoginShell(`
+          <h3 style="margin:4px 0 6px">ตั้งค่าครั้งแรก — สร้างบัญชีผู้ดูแลระบบ</h3>
+          ${err ? `<div class="mu-error">${escapeHtml(err)}</div>` : ''}
+          <label class="mu-f">ชื่อโรงเรียน<input class="input-field" id="muSchool" placeholder="เช่น โรงเรียนบ้าน..."></label>
+          <label class="mu-f">ชื่อ-สกุล<input class="input-field" id="muName"></label>
+          <label class="mu-f">ตำแหน่ง<input class="input-field" id="muPos" placeholder="เช่น เจ้าหน้าที่ธุรการ"></label>
+          <label class="mu-f">บทบาทในสายงานเกษียน<select class="input-field" id="muRole">${muRoleOptions('clerk')}</select></label>
+          <div class="mu-grid2"><label class="mu-f">ชื่อผู้ใช้ (อังกฤษ)<input class="input-field" id="muUser" autocapitalize="none"></label>
+          <label class="mu-f">รหัสผ่าน (≥ 6 ตัว)<input class="input-field" id="muPass" type="password" autocomplete="new-password"></label></div>
+          <button type="button" class="btn btn-primary" id="muSetupBtn" style="width:100%;justify-content:center;margin-top:6px">สร้างบัญชีและเข้าสู่ระบบ</button>`);
+        ov.querySelector('#muSetupBtn').onclick = async () => {
+          try {
+            await muOnLogin(await muApi('setupAdmin', {
+              schoolName: ov.querySelector('#muSchool').value, name: ov.querySelector('#muName').value, position: ov.querySelector('#muPos').value,
+              role: ov.querySelector('#muRole').value, username: ov.querySelector('#muUser').value, password: ov.querySelector('#muPass').value
+            }));
+          } catch (e) { muRenderSetup(e.message); }
+        };
+      }
+
+      // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
+      window.SarabanMU = {
+        docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
+        activeId: () => activeDocId,
+        select: id => muSelectDoc(id, false),
+        user: () => MU.user && { name: MU.user.name, role: MU.user.role }
+      };
+
+      MU.boot = async function () {
+        document.body.classList.add('mu-guest');
+        const msg = new URLSearchParams(location.search).get('msg');
+        if (msg) history.replaceState(null, '', location.pathname);
+        MU.token = muStore('saraban.mu.token') || '';
+        muLoginShell('<div class="mu-small" style="text-align:center;padding:18px">กำลังเชื่อมต่อระบบ...</div>');
+        if (MU.token) {
+          try { const me = await muApi('me'); return muOnLogin(Object.assign({ token: MU.token }, me)); } catch (err) {}
+        }
+        try {
+          const st = await muApi('setupStatus');
+          MU.settings.schoolName = st.schoolName;
+          if (st.needsSetup) return muRenderSetup();
+          muRenderLogin(msg || '');
+        } catch (err) {
+          muLoginShell(`<div class="mu-error">${escapeHtml(err.message)}</div><button type="button" class="btn btn-primary" onclick="location.reload()">ลองใหม่</button>`);
+        }
+      };
+
+      // ---------- นำเข้าหนังสือที่บันทึกไว้ในเครื่อง (ระบบเดิมแบบเครื่องเดียว) ----------
+      async function muOfferLocalImport() {
+        if (!MU.user || (MU.user.role !== 'clerk' && MU.user.role !== 'deputy')) return;
+        if (muStore('saraban.mu.importDone') === '1') return;
+        let snap = null;
+        try { snap = await idbGet(STATE_KEY); } catch (err) {}
+        const local = snap && Array.isArray(snap.documents) ? snap.documents.filter(d => d && d.id && d.id !== 'doc-2786' && !documents.some(x => x.id === d.id)) : [];
+        if (!local.length) return;
+        const box = document.createElement('div');
+        box.className = 'mu-banner warn'; box.id = 'muImportBox';
+        box.innerHTML = `<div>พบหนังสือ <strong>${local.length} เรื่อง</strong> ที่บันทึกไว้ในเครื่องนี้จากระบบเดิม (${escapeHtml(local.map(d => d.subject).slice(0, 3).join(', '))}${local.length > 3 ? ' ...' : ''})</div>
+          <div class="mu-banner-actions"><button type="button" class="btn btn-primary btn-sm" id="muImportYes">นำเข้าระบบกลาง</button><button type="button" class="btn btn-secondary btn-sm" id="muImportNo">ไม่ต้องนำเข้า</button></div>`;
+        const reg = document.getElementById('sec-register');
+        reg.parentNode.insertBefore(box, reg);
+        document.getElementById('muImportNo').onclick = () => { muStore('saraban.mu.importDone', '1'); box.remove(); };
+        document.getElementById('muImportYes').onclick = async () => {
+          box.remove(); muStore('saraban.mu.importDone', '1');
+          documents = documents.filter(d => !d._sample).concat(local.map(d => { const n = normalizeDoc(d); n.routingFlow = null; ensureRoutingFlow(n); return n; }));
+          activeDocId = documents[documents.length - 1].id;
+          muRenderAllOrig();
+          await muFlush();
+          showToast(`นำเข้า ${local.length} เรื่องเข้าระบบกลางแล้ว — เริ่มเกษียนตามสายงานได้ทันที`);
+        };
+      }
+
+      // ---------- หน้าต่างโปรไฟล์ / ผู้ใช้ / ตั้งค่า ----------
+      function muModal(title, html) {
+        const bg = document.createElement('div');
+        bg.className = 'mu-modal-bg';
+        bg.innerHTML = `<div class="mu-modal"><div class="mu-modal-head"><strong>${escapeHtml(title)}</strong><button type="button" class="btn btn-secondary btn-sm" data-close>ปิด</button></div><div class="mu-modal-body">${html}</div></div>`;
+        bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); });
+        document.body.appendChild(bg);
+        return bg;
+      }
+
+      async function muBusy(btn, fn) {
+        if (btn) btn.disabled = true;
+        try { return await fn(); } catch (err) { showToast(err.message); } finally { if (btn) btn.disabled = false; }
+      }
+
+      function muOpenProfile() {
+        const u = MU.user, st = MU.settings;
+        const m = muModal('โปรไฟล์ของฉัน', `
+          <div class="mu-grid2">
+            <div>
+              <div class="mu-kv"><span>ชื่อ</span><b>${escapeHtml(u.name)}</b><span>ชื่อผู้ใช้</span><b>${escapeHtml(u.username)}</b><span>บทบาท</span><b>${escapeHtml(MU_ROLE_LABEL[u.role])}${u.isAdmin ? ' · ผู้ดูแลระบบ' : ''}</b></div>
+              <label class="mu-f">ตำแหน่ง (แสดงใต้ลายเซ็น)<input class="input-field" id="mpPos" value="${escapeHtml(u.position || '')}"></label>
+              <label class="mu-f">อีเมลรับแจ้งเตือน<input class="input-field" id="mpEmail" type="email" value="${escapeHtml(u.email || '')}"></label>
+              <button type="button" class="btn btn-primary btn-sm" id="mpSave">บันทึก</button>
+              <h4>เปลี่ยนรหัสผ่าน</h4>
+              <label class="mu-f">รหัสผ่านเดิม<input class="input-field" id="mpOld" type="password"></label>
+              <label class="mu-f">รหัสผ่านใหม่<input class="input-field" id="mpNew" type="password"></label>
+              <button type="button" class="btn btn-secondary btn-sm" id="mpPass">เปลี่ยนรหัสผ่าน</button>
+            </div>
+            <div>
+              <h4 style="margin-top:0">ลายเซ็นดิจิทัล</h4>
+              <div>${u.signature ? `<img src="${escapeHtml(u.signature)}" style="max-height:70px;border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff">` : '<span class="mu-small">ยังไม่มีลายเซ็น</span>'}</div>
+              <canvas id="mpSig" style="width:100%;height:140px;border:1px dashed #94a3b8;border-radius:8px;background:#fff;touch-action:none;margin-top:6px"></canvas>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn btn-secondary btn-sm" id="mpSigClear">ล้าง</button>
+                <label class="btn btn-secondary btn-sm">อัปโหลดภาพ<input type="file" id="mpSigFile" accept="image/png,image/jpeg" hidden></label>
+                <button type="button" class="btn btn-primary btn-sm" id="mpSigSave">บันทึกลายเซ็น</button></div>
+              <h4>ช่องทางแจ้งเตือน</h4>
+              <div class="mu-kv">
+                <span>ในระบบ</span><b>ใช้งานได้ (กระดิ่ง 🔔)</b>
+                <span>อีเมล</span><b>${st.emailEnabled ? (u.email ? 'พร้อมใช้' : 'ยังไม่กรอกอีเมล') : 'ผู้ดูแลยังไม่เปิดใช้'}</b>
+                <span>LINE</span><b>${st.lineEnabled ? (u.lineBound ? 'ผูกแล้ว <button type="button" class="btn btn-secondary btn-sm" data-unbind="line">ยกเลิก</button>' : 'ยังไม่ผูก') : 'ผู้ดูแลยังไม่เปิดใช้'}</b>
+                <span>Telegram</span><b>${st.telegramEnabled ? (u.telegramBound ? 'ผูกแล้ว <button type="button" class="btn btn-secondary btn-sm" data-unbind="telegram">ยกเลิก</button>' : 'ยังไม่ผูก') : 'ผู้ดูแลยังไม่เปิดใช้'}</b>
+              </div>
+              ${(st.lineEnabled && !u.lineBound) || (st.telegramEnabled && !u.telegramBound) ? '<button type="button" class="btn btn-secondary btn-sm" id="mpBind">ขอรหัสผูกบัญชี LINE / Telegram</button><div id="mpBindBox"></div>' : ''}
+              <div style="margin-top:8px"><button type="button" class="btn btn-secondary btn-sm" id="mpTest">ส่งข้อความทดสอบถึงตัวเอง</button></div>
+            </div>
+          </div>`);
+        const $m = s => m.querySelector(s);
+        $m('#mpSave').onclick = e => muBusy(e.target, async () => { MU.user = await muApi('saveProfile', { position: $m('#mpPos').value, email: $m('#mpEmail').value }); showToast('บันทึกแล้ว'); });
+        $m('#mpPass').onclick = e => muBusy(e.target, async () => { await muApi('changePassword', { oldPassword: $m('#mpOld').value, newPassword: $m('#mpNew').value }); showToast('เปลี่ยนรหัสผ่านแล้ว'); $m('#mpOld').value = $m('#mpNew').value = ''; });
+        $m('#mpTest').onclick = e => muBusy(e.target, async () => {
+          const r = (await muApi('testNotify'))[0] || {};
+          showToast('ส่งแล้ว — ในระบบ ✓' + (r.email ? ' · อีเมล: ' + r.email : '') + (r.line ? ' · LINE: ' + r.line : '') + (r.telegram ? ' · Telegram: ' + r.telegram : ''));
+          muPoll();
+        });
+        m.querySelectorAll('[data-unbind]').forEach(b => b.onclick = e => muBusy(e.target, async () => { MU.user = await muApi('unbind', { channel: b.getAttribute('data-unbind') }); m.remove(); muOpenProfile(); }));
+        const bind = $m('#mpBind');
+        if (bind) bind.onclick = e => muBusy(e.target, async () => {
+          const r = await muApi('newBindCode');
+          const bot = (r.telegramBotName || '').replace(/^@/, '');
+          $m('#mpBindBox').innerHTML = `<div class="mu-banner"><div><div style="font-size:26px;font-weight:700;letter-spacing:4px">${escapeHtml(r.code)}</div><div class="mu-small">รหัสใช้ได้ 30 นาที</div>
+            ${st.lineEnabled && !u.lineBound ? `<div><strong>LINE:</strong> เพิ่มเพื่อน LINE OA ของโรงเรียน${r.lineOaId ? ` (${escapeHtml(r.lineOaId)})` : ''} แล้วพิมพ์รหัส ${escapeHtml(r.code)} ส่งในแชต</div>` : ''}
+            ${st.telegramEnabled && !u.telegramBound ? `<div><strong>Telegram:</strong> ${bot ? `เปิด <a href="https://t.me/${encodeURIComponent(bot)}?start=${escapeHtml(r.code)}" target="_blank" rel="noopener">t.me/${escapeHtml(bot)}</a> กด Start` : 'ส่ง'} /start ${escapeHtml(r.code)} แล้วกดตรวจสอบ <button type="button" class="btn btn-secondary btn-sm" id="mpTg">ตรวจสอบ</button></div>` : ''}
+            <button type="button" class="btn btn-secondary btn-sm" id="mpBindDone">ผูกเสร็จแล้ว</button></div></div>`;
+          const tg = $m('#mpTg');
+          if (tg) tg.onclick = ev => muBusy(ev.target, async () => { const x = await muApi('checkTelegramBind'); if (x.bound) { showToast('ผูก Telegram แล้ว'); await muPoll(); m.remove(); muOpenProfile(); } else showToast('ยังไม่พบรหัสในบอท กรุณาส่ง /start ' + r.code); });
+          $m('#mpBindDone').onclick = async () => { await muPoll(); m.remove(); muOpenProfile(); };
+        });
+        // signature pad
+        const c = $m('#mpSig'); const ratio = window.devicePixelRatio || 1;
+        c.width = c.clientWidth * ratio; c.height = c.clientHeight * ratio;
+        const ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d2a8a';
+        let drawing = false, dirty = false, uploaded = false;
+        const pos = ev => { const r = c.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+        c.onpointerdown = ev => { drawing = true; dirty = true; uploaded = false; c.setPointerCapture(ev.pointerId); ctx.beginPath(); ctx.moveTo(...pos(ev)); };
+        c.onpointermove = ev => { if (drawing) { ctx.lineTo(...pos(ev)); ctx.stroke(); } };
+        c.onpointerup = () => { drawing = false; };
+        $m('#mpSigClear').onclick = () => { ctx.clearRect(0, 0, c.width, c.height); dirty = false; };
+        $m('#mpSigFile').onchange = async ev => {
+          const f = ev.target.files[0]; if (!f) return;
+          const img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = URL.createObjectURL(f); });
+          ctx.clearRect(0, 0, c.width, c.height);
+          const s = Math.min(c.clientWidth / img.width, c.clientHeight / img.height);
+          ctx.drawImage(img, (c.clientWidth - img.width * s) / 2, (c.clientHeight - img.height * s) / 2, img.width * s, img.height * s);
+          dirty = true; uploaded = true;
+        };
+        $m('#mpSigSave').onclick = e => muBusy(e.target, async () => {
+          if (!dirty) throw new Error('กรุณาวาดหรืออัปโหลดลายเซ็นก่อน');
+          const data = await muShrinkImage(muTrimCanvas(c, uploaded));
+          MU.user = await muApi('saveProfile', { signature: data });
+          showToast('บันทึกลายเซ็นแล้ว'); m.remove(); renderStep5(getActiveDoc());
+        });
+      }
+
+      function muTrimCanvas(c, whiteToAlpha) {
+        const ctx = c.getContext('2d'); const W = c.width, H = c.height;
+        const img = ctx.getImageData(0, 0, W, H), px = img.data;
+        let x0 = W, y0 = H, x1 = 0, y1 = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          if (whiteToAlpha && px[i] > 215 && px[i + 1] > 215 && px[i + 2] > 215) px[i + 3] = 0;
+          if (px[i + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 <= x0 || y1 <= y0) throw new Error('ไม่พบลายเส้นลายเซ็น');
+        ctx.putImageData(img, 0, 0);
+        const out = document.createElement('canvas'); out.width = x1 - x0 + 12; out.height = y1 - y0 + 12;
+        out.getContext('2d').drawImage(c, x0 - 6, y0 - 6, out.width, out.height, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      }
+
+      async function muOpenUsers() {
+        const m = muModal('จัดการผู้ใช้ระบบ', '<div class="mu-small">กำลังโหลด...</div>');
+        const body = m.querySelector('.mu-modal-body');
+        const load = async () => {
+          const users = await muApi('listUsers');
+          const cnt = r => users.filter(u => u.role === r && u.active).length;
+          const warn = [];
+          if (!cnt('clerk')) warn.push('ยังไม่มีบัญชีเจ้าหน้าที่ธุรการ');
+          if (!cnt('director')) warn.push('ยังไม่มีบัญชีผู้อำนวยการ');
+          if (MU.settings.hasDeputy && !cnt('deputy')) warn.push('ตั้งค่าว่ามีรอง ผอ. แต่ยังไม่มีบัญชีรอง ผอ. (หนังสือที่ ผอ. สั่งการแล้วจะส่งกลับธุรการ)');
+          body.innerHTML = `${warn.map(w => `<div class="mu-banner warn">${escapeHtml(w)}</div>`).join('')}
+            <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-primary btn-sm" id="muAddUser">+ เพิ่มผู้ใช้</button></div>
+            <div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>แจ้งเตือน</th><th>สถานะ</th></tr></thead><tbody>
+            ${users.map(u => `<tr class="clickable-row" data-uid="${escapeHtml(u.id)}"><td><strong>${escapeHtml(u.name)}</strong><div class="mu-small">${escapeHtml(u.position || '')}</div></td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(MU_ROLE_LABEL[u.role])}${u.isAdmin ? '<div class="mu-small">ผู้ดูแลระบบ</div>' : ''}</td>
+              <td class="mu-small">${[u.email && 'อีเมล', u.lineBound && 'LINE', u.telegramBound && 'Telegram'].filter(Boolean).join(', ') || 'ในระบบ'}</td><td>${u.active ? 'ใช้งาน' : '<span style="color:var(--danger)">ระงับ</span>'}</td></tr>`).join('')}
+            </tbody></table></div>`;
+          body.querySelector('#muAddUser').onclick = () => muUserForm(null, load);
+          body.querySelectorAll('tr[data-uid]').forEach(tr => tr.onclick = () => muUserForm(users.find(x => x.id === tr.getAttribute('data-uid')), load));
+        };
+        try { await load(); } catch (err) { body.innerHTML = `<div class="mu-error">${escapeHtml(err.message)}</div>`; }
+      }
+
+      function muUserForm(u, reload) {
+        const m = muModal(u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้', `
+          <label class="mu-f">ชื่อ-สกุล<input class="input-field" id="ufName" value="${escapeHtml(u ? u.name : '')}"></label>
+          <label class="mu-f">ตำแหน่ง<input class="input-field" id="ufPos" value="${escapeHtml(u ? u.position || '' : '')}" placeholder="เช่น ครู คศ.2 / รองผู้อำนวยการโรงเรียน"></label>
+          <div class="mu-grid2"><label class="mu-f">บทบาท<select class="input-field" id="ufRole">${muRoleOptions(u ? u.role : 'staff')}</select></label>
+          <label class="mu-f">อีเมล<input class="input-field" id="ufEmail" type="email" value="${escapeHtml(u ? u.email || '' : '')}"></label></div>
+          <div class="mu-grid2"><label class="mu-f">ชื่อผู้ใช้<input class="input-field" id="ufUser" value="${escapeHtml(u ? u.username : '')}" autocapitalize="none"></label>
+          <label class="mu-f">${u ? 'รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่านเริ่มต้น'}<input class="input-field" id="ufPass" autocomplete="off"></label></div>
+          <label class="mu-chk"><input type="checkbox" id="ufAdmin" ${u && u.isAdmin ? 'checked' : ''}> ผู้ดูแลระบบ</label>
+          <label class="mu-chk"><input type="checkbox" id="ufActive" ${!u || u.active ? 'checked' : ''}> เปิดใช้งานบัญชี</label>
+          <button type="button" class="btn btn-primary btn-sm" id="ufSave">บันทึก</button>`);
+        const $m = s => m.querySelector(s);
+        $m('#ufSave').onclick = e => muBusy(e.target, async () => {
+          await muApi('saveUser', { user: { id: u ? u.id : undefined, name: $m('#ufName').value, position: $m('#ufPos').value, role: $m('#ufRole').value, email: $m('#ufEmail').value, username: $m('#ufUser').value, password: $m('#ufPass').value, isAdmin: $m('#ufAdmin').checked, active: $m('#ufActive').checked } });
+          m.remove(); showToast('บันทึกผู้ใช้แล้ว');
+          const me = await muApi('me'); MU.directory = me.directory || MU.directory; MU.user = me.user;
+          muApplyPersonnelFromDirectory(); muRenderAllOrig();
+          reload();
+        });
+      }
+
+      async function muOpenSettings() {
+        const m = muModal('ตั้งค่าระบบและการแจ้งเตือน', '<div class="mu-small">กำลังโหลด...</div>');
+        const body = m.querySelector('.mu-modal-body');
+        try {
+          const s = await muApi('getSettings');
+          body.innerHTML = `
+            <label class="mu-f">ชื่อโรงเรียน<input class="input-field" id="stSchool" value="${escapeHtml(s.schoolName || '')}"></label>
+            <label class="mu-chk"><input type="checkbox" id="stDep" ${s.hasDeputy !== 'false' ? 'checked' : ''}> โรงเรียนมีรองผู้อำนวยการ (หนังสือผ่านรอง ผอ. ก่อนถึง ผอ. และส่งกลับรอง ผอ. หลัง ผอ. สั่งการ)</label>
+            <label class="mu-f">URL หน้าเว็บ (ใช้ทำลิงก์ในข้อความแจ้งเตือน)<input class="input-field" id="stUrl" value="${escapeHtml(s.appUrl || location.origin + location.pathname)}"></label>
+            ${s.driveFolderUrl ? `<p class="mu-small">ไฟล์หนังสือเก็บที่ <a href="${escapeHtml(s.driveFolderUrl)}" target="_blank" rel="noopener">โฟลเดอร์ Google Drive</a></p>` : ''}
+            <h4>อีเมล</h4><label class="mu-chk"><input type="checkbox" id="stEmail" ${s.emailEnabled === 'true' ? 'checked' : ''}> ส่งอีเมลแจ้งเตือน (Gmail ส่งได้ประมาณ 100 ฉบับ/วัน)</label>
+            <h4>LINE Official Account</h4>
+            <p class="mu-small">เปิด Messaging API ของ LINE OA แล้ววาง Channel access token · ตั้ง Webhook URL เป็น URL Web App (/exec) และเปิด Use webhook</p>
+            <label class="mu-f">Channel access token ${s.hasLineToken ? '(ตั้งค่าแล้ว)' : ''}<input class="input-field" id="stLine" type="password" placeholder="${s.hasLineToken ? 'เว้นว่างถ้าไม่เปลี่ยน' : ''}" autocomplete="off"></label>
+            <label class="mu-f">LINE ID ของ OA (เช่น @abc1234)<input class="input-field" id="stLineId" value="${escapeHtml(s.lineOaId || '')}"></label>
+            <h4>Telegram Bot</h4>
+            <p class="mu-small">สร้างบอทกับ @BotFather แล้ววาง token (ไม่ต้องตั้ง webhook)</p>
+            <label class="mu-f">Bot token ${s.hasTelegramToken ? '(ตั้งค่าแล้ว)' : ''}<input class="input-field" id="stTg" type="password" placeholder="${s.hasTelegramToken ? 'เว้นว่างถ้าไม่เปลี่ยน' : ''}" autocomplete="off"></label>
+            <label class="mu-f">ชื่อบอท (เช่น @school_saraban_bot)<input class="input-field" id="stTgName" value="${escapeHtml(s.telegramBotName || '')}"></label>
+            <button type="button" class="btn btn-primary btn-sm" id="stSave">บันทึกการตั้งค่า</button>`;
+          const $m = q => body.querySelector(q);
+          $m('#stSave').onclick = e => muBusy(e.target, async () => {
+            await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value } });
+            const me = await muApi('me'); MU.settings = me.settings;
+            document.body.classList.toggle('mu-no-deputy', !MU.settings.hasDeputy);
+            muApplyPersonnelFromDirectory(); muRenderAllOrig();
+            m.remove(); showToast('บันทึกการตั้งค่าแล้ว');
+          });
+        } catch (err) { body.innerHTML = `<div class="mu-error">${escapeHtml(err.message)}</div>`; }
+      }
+
+      MU.boot();
     })();
   </script>
 </body>
