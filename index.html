@@ -6536,7 +6536,7 @@
               }
             }
           });
-          const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 14000));
+          const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 60000));
           const res = await Promise.race([ocrPromise, timeoutPromise]);
           if (res && res.data && res.data.text) {
             return String(res.data.text);
@@ -6617,10 +6617,32 @@
 
           // If scanned PDF with no embedded text layer, run OCR on rendered page 1 (and page 2)
           if (combinedText.replace(/\s+/g, '').length < 25 && pageImages[1]) {
-            const ocr1 = await runSafeOCR(pageImages[1], 42, 30);
+            // OCR ใช้ภาพความละเอียดสูง (3 เท่า) แบบขาวดำ ให้อ่านเลขไทย ๖ ๙ ได้แม่นขึ้น
+            const ocrSource = async (pn) => {
+              try {
+                const pg = await pdfDoc.getPage(pn);
+                const base = pg.getViewport({ scale: 1 });
+                const sc = Math.min(3, 2600 / base.width);
+                const vp = pg.getViewport({ scale: sc });
+                const cv = document.createElement('canvas');
+                cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+                const cx = cv.getContext('2d');
+                cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+                await pg.render({ canvasContext: cx, viewport: vp }).promise;
+                const im = cx.getImageData(0, 0, cv.width, cv.height), px = im.data;
+                for (let i = 0; i < px.length; i += 4) {
+                  const g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+                  const v = g > 200 ? 255 : Math.max(0, (g - 40) * 1.25);
+                  px[i] = px[i + 1] = px[i + 2] = v;
+                }
+                cx.putImageData(im, 0, 0);
+                return cv;
+              } catch (e) { return pageImages[pn]; }
+            };
+            const ocr1 = await runSafeOCR(await ocrSource(1), 42, 30);
             let ocr2 = '';
             if (pageImages[2]) {
-              ocr2 = await runSafeOCR(pageImages[2], 72, 12);
+              ocr2 = await runSafeOCR(await ocrSource(2), 72, 12);
             }
             combinedText = [ocr1, ocr2].filter(Boolean).join('\n\n').trim();
           }
@@ -10609,6 +10631,7 @@
       function muAfterRender() {
         if (!MU.user) return;
         muRenderBanner();
+        muRenderYearWarning();
         muRenderAttachments();
         muUpdateHeader();
       }
@@ -11207,6 +11230,69 @@
         nd._att = nd._att || [];
         await muAddAttachments(nd, pending);
       };
+
+
+      // ---------- ตรวจปี พ.ศ. ที่ผิดปกติ (มักเกิดจาก OCR อ่านเลขไทย ๖ ๙ ผิด) ----------
+      const MU_MONTHS_RX = '(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)';
+      function muYearFields(doc) {
+        const f = [];
+        const add = (obj, key) => { if (obj && typeof obj[key] === 'string') f.push([obj, key]); };
+        ['docDate', 'mainDueDate', 'subject', 'endorseDate'].forEach(k => add(doc, k));
+        (doc.deadlines || []).forEach(d => { add(d, 'dateLabel'); add(d, 'desc'); });
+        (doc.tasks || []).forEach(t => { add(t, 'due'); add(t, 'title'); });
+        (doc.summaryActions || []).forEach((_, i) => add(doc.summaryActions, i));
+        return f;
+      }
+      function muBadYearRx() {
+        return new RegExp('((?:' + MU_MONTHS_RX + '|ประจำปี|ประจําปี|พ\\.ศ\\.|ปีงบประมาณ|ปีการศึกษา)\\s*(?:พ\\.ศ\\.\\s*)?)(25\\d\\d)', 'g');
+      }
+      function muSuspiciousYears(doc) {
+        const cur = new Date().getFullYear() + 543;
+        const found = new Set();
+        muYearFields(doc).forEach(([o, k]) => {
+          String(o[k]).replace(muBadYearRx(), (m, pre, y) => { if (Math.abs(Number(y) - cur) > 2) found.add(Number(y)); return m; });
+        });
+        return Array.from(found);
+      }
+      function muSuggestYear() {
+        return new Date().getFullYear() + 543;
+      }
+      function muFixYears(doc, target) {
+        const cur = new Date().getFullYear() + 543;
+        let n = 0;
+        muYearFields(doc).forEach(([o, k]) => {
+          o[k] = String(o[k]).replace(muBadYearRx(), (m, pre, y) => {
+            if (Math.abs(Number(y) - cur) > 2) { n++; return pre + target; }
+            return m;
+          });
+        });
+        // คำนวณวันครบกำหนดแบบปฏิทินใหม่จากข้อความที่แก้แล้ว
+        delete doc.mainDueISO;
+        (doc.tasks || []).forEach(t => { delete t.dueISO; });
+        normalizeDoc(doc);
+        return n;
+      }
+      function muRenderYearWarning() {
+        const doc = getActiveDoc();
+        let el = document.getElementById('muYearWarn');
+        const banner = document.getElementById('muDocBanner');
+        if (!banner) return;
+        if (!el) { el = document.createElement('div'); el.id = 'muYearWarn'; banner.parentNode.insertBefore(el, banner.nextSibling); }
+        if (doc._sample || doc._lite) { el.innerHTML = ''; return; }
+        const bad = muSuspiciousYears(doc);
+        if (!bad.length) { el.innerHTML = ''; return; }
+        const target = muSuggestYear();
+        const canEdit = muCanEdit(doc);
+        el.innerHTML = `<div class="mu-banner warn"><div>⚠️ พบปี พ.ศ. <strong>${bad.join(', ')}</strong> ในวันที่/เรื่องของหนังสือฉบับนี้ ซึ่งห่างจากปีปัจจุบันมาก — มักเกิดจากการอ่านเลขไทยจากภาพสแกน (OCR) ผิด เช่น ๖๙ อ่านเป็น ๒๕
+          <br><span class="mu-small">กรุณาตรวจกับหนังสือต้นฉบับก่อน${canEdit ? ` แล้วกดปรับปีเป็น ${target} หรือแก้วันที่เองในส่วนที่ 4` : ' (ผู้ลงรับหนังสือเป็นผู้แก้ไข)'}</span></div>
+          ${canEdit ? `<div class="mu-banner-actions"><button type="button" class="btn btn-primary btn-sm" id="muFixYearBtn">ปรับปีเป็น ${target}</button></div>` : ''}</div>`;
+        const b = document.getElementById('muFixYearBtn');
+        if (b) b.onclick = () => {
+          const n = muFixYears(doc, target);
+          renderAll(); scheduleSave();
+          showToast(`ปรับปีเป็น ${target} แล้ว ${n} จุด — วันครบกำหนดและการแจ้งเตือนคำนวณใหม่แล้ว`);
+        };
+      }
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
       window.SarabanMU = {
