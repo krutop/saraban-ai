@@ -34,7 +34,7 @@ var SHEETS = {
   Docs: ['id', 'regNo', 'receivedAt', 'docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency',
          'dueDate', 'summary', 'fileId', 'fileName', 'fileMime', 'stage', 'holderRole', 'originRole',
          'createdBy', 'createdByName', 'endorse1', 'endorse2', 'endorse3', 'layout', 'assignees',
-         'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted'],
+         'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted', 'attachments'],
   Notifications: ['id', 'userId', 'docId', 'title', 'message', 'createdAt', 'readAt'],
   Settings: ['key', 'value'],
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
@@ -76,7 +76,7 @@ function json_(obj) {
 var PUBLIC_ACTIONS = { setupStatus: 1, setupAdmin: 1, login: 1 };
 var WRITE_ACTIONS = {
   setupAdmin: 1, createDoc: 1, updateDoc: 1, endorse: 1, saveLayout: 1, distribute: 1, acknowledge: 1,
-  fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
+  fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, uploadAttachment: 1, deleteAttachment: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
   newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1
 };
 
@@ -312,6 +312,7 @@ API.distribute = function (b, user) {
   var body = 'ทะเบียนรับ ' + d.regNo + (d.docNo ? ' ที่ ' + d.docNo : '') + '\nเรื่อง ' + d.subject +
     '\nจาก ' + (d.fromAgency || '-') + (d.dueDate ? '\nกำหนด: ' + d.dueDate : '') +
     (director ? '\nคำสั่งผู้อำนวยการ: ' + director : '') + (note ? '\nหมายเหตุ: ' + note : '') +
+    ((d.attachments || []).length ? '\nสิ่งที่ส่งมาด้วย ' + d.attachments.length + ' ไฟล์: ' + d.attachments.map(function (a) { return a.name; }).join(', ') : '') +
     '\nกรุณาเข้าระบบเพื่อกดรับทราบ';
   var recipients = ids.filter(function (id) { return byId[id]; });
   if (b.notifyEndorsers) {
@@ -358,10 +359,70 @@ API.getDocState = function (b, user) {
   out.payload = payload;
   out.lite = d.lite || '';
   out.endorse1 = d.endorse1; out.endorse2 = d.endorse2; out.endorse3 = d.endorse3;
-  out.assignees = d.assignees; out.history = d.history;
+  out.assignees = d.assignees; out.history = d.history; out.attachments = d.attachments || [];
   out.permissions = permissions_(user, d);
   return out;
 };
+
+/* ---------- ไฟล์สิ่งที่ส่งมาด้วย (หลายไฟล์ต่อหนังสือ เก็บแยกใน Drive) ---------- */
+var ATTACH_MIME = /^(application\/pdf|image\/(png|jpeg|jpg|webp|gif)|text\/plain|application\/msword|application\/vnd\.ms-excel|application\/vnd\.ms-powerpoint|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|application\/zip|application\/x-zip-compressed)$/;
+
+API.listAttachments = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canView_(user, d)) throw new Error('ไม่มีสิทธิ์เปิดหนังสือฉบับนี้');
+  return d.attachments || [];
+};
+
+API.uploadAttachment = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canEdit_(user, d)) throw new Error('ไม่มีสิทธิ์เพิ่มไฟล์ในหนังสือฉบับนี้');
+  var f = b.file || {};
+  var mime = String(f.mime || '').toLowerCase();
+  if (!ATTACH_MIME.test(mime)) throw new Error('ไม่รองรับไฟล์ชนิดนี้ (' + (mime || 'ไม่ทราบชนิด') + ') — ใช้ PDF รูปภาพ Word Excel PowerPoint หรือ ZIP');
+  var bytes = Utilities.base64Decode(String(f.base64 || ''));
+  if (!bytes.length) throw new Error('ไฟล์ว่าง');
+  if (bytes.length > 25 * 1024 * 1024) throw new Error('ไฟล์ใหญ่เกิน 25 MB');
+  var list = d.attachments || [];
+  if (list.length >= 30) throw new Error('แนบได้ไม่เกิน 30 ไฟล์ต่อหนังสือ');
+  var name = String(f.name || 'attachment').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 150);
+  var file = driveFolder_().createFile(Utilities.newBlob(bytes, mime, String(d.regNo).replace('/', '-') + '_แนบ_' + name));
+  var meta = { id: file.getId(), name: name, mime: mime, size: bytes.length, by: user.name, at: nowIso_(), order: list.length + 1 };
+  list.push(meta);
+  d.attachments = list;
+  addHistory_(d, user, 'แนบไฟล์สิ่งที่ส่งมาด้วย: ' + name);
+  saveDocKeepRev_(d);
+  return { attachment: meta, attachments: list };
+};
+
+API.getAttachment = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canView_(user, d)) throw new Error('ไม่มีสิทธิ์เปิดไฟล์นี้');
+  var meta = (d.attachments || []).filter(function (a) { return a.id === b.fileId; })[0];
+  if (!meta) throw new Error('ไม่พบไฟล์แนบ');
+  var blob = DriveApp.getFileById(meta.id).getBlob();
+  return { name: meta.name, mime: meta.mime, base64: Utilities.base64Encode(blob.getBytes()) };
+};
+
+API.deleteAttachment = function (b, user) {
+  var d = getDoc_(b.id);
+  if (!canEdit_(user, d)) throw new Error('ไม่มีสิทธิ์ลบไฟล์ในหนังสือฉบับนี้');
+  var list = d.attachments || [];
+  var meta = list.filter(function (a) { return a.id === b.fileId; })[0];
+  if (!meta) throw new Error('ไม่พบไฟล์แนบ');
+  try { DriveApp.getFileById(meta.id).setTrashed(true); } catch (e) {}
+  d.attachments = list.filter(function (a) { return a.id !== b.fileId; });
+  addHistory_(d, user, 'ลบไฟล์สิ่งที่ส่งมาด้วย: ' + meta.name);
+  saveDocKeepRev_(d);
+  return { attachments: d.attachments };
+};
+
+/** บันทึกแถวหนังสือโดยไม่เปลี่ยน rev (การแนบไฟล์ไม่ชนกับการแก้ไขเนื้อหา) */
+function saveDocKeepRev_(d) {
+  d.updatedAt = nowIso_();
+  var row = findRow_('Docs', 'id', d.id);
+  if (!row) throw new Error('ไม่พบหนังสือ');
+  writeRow_('Docs', row.index, serializeDoc_(d));
+}
 
 API.saveDocState = function (b, user) {
   var d = getDoc_(b.id);
@@ -649,6 +710,7 @@ function docSummary_(d, user) {
     holderLabel: d.stage === 'distributed' || d.stage === 'filed' ? '' : ROLES[d.holderRole],
     originRole: d.originRole, createdByName: d.createdByName, updatedAt: d.updatedAt,
     myTurn: isMyTurn_(user, d), assigneeCount: (d.assignees || []).length, ackCount: ack, rev: Number(d.rev) || 0,
+    attachmentCount: (d.attachments || []).length,
     myAck: ((d.assignees || []).filter(function (a) { return a.userId === user.id; })[0] || {}).ackAt || '',
     levels: [!!d.endorse1, !!d.endorse2, !!d.endorse3]
   };
@@ -861,7 +923,7 @@ function usersByRole_(role) {
 
 /* ============================== หนังสือ ============================== */
 
-var JSON_DOC_FIELDS = ['endorse1', 'endorse2', 'endorse3', 'layout', 'assignees', 'history'];
+var JSON_DOC_FIELDS = ['endorse1', 'endorse2', 'endorse3', 'layout', 'assignees', 'history', 'attachments'];
 
 function parseDoc_(row) {
   var d = {};
@@ -871,7 +933,7 @@ function parseDoc_(row) {
     if (typeof v === 'string' && v) {
       try { d[k] = JSON.parse(v); } catch (e) { d[k] = null; }
     } else if (!v) {
-      d[k] = (k === 'assignees' || k === 'history') ? [] : (k === 'layout' ? {} : null);
+      d[k] = (k === 'assignees' || k === 'history' || k === 'attachments') ? [] : (k === 'layout' ? {} : null);
     }
   });
   ['receivedAt', 'updatedAt'].forEach(function (k) {
