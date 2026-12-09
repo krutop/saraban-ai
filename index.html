@@ -4851,14 +4851,14 @@
           const fitK = (() => {
             for (let k = 1; k >= 0.4; k = Math.round((k - 0.04) * 100) / 100) {
               const S = (px) => Math.round(px * sc * k * 10) / 10;
-              const lhK = Math.max(6.5, S(18)), circK = Math.max(4.5, S(9.5)), signK = Math.max(20, S(50));
+              const lhK = Math.max(6.5, S(18)), circK = Math.max(4.5, S(9.5)), signK = Math.max(24, S(62));
               ctx.font = `${bodyWeight} ${S(12.5)}px ${fontStack}`;
               const nLines = wrapThaiCanvasLines(ctx, bodyStr, Math.max(30, r.w - padIn * 2)).length;
               const needH = padIn + circK * 2 + S(11) + (noteStr ? lhK : 0) + nLines * lhK + signK;
               ctx.font = `700 ${S(12.8)}px ${fontStack}`;
               const titleOk = ctx.measureText(titleStr).width <= r.w - padIn * 2 - circK * 2 - 6;
-              ctx.font = `${bodyWeight} ${S(11.4)}px ${fontStack}`;
-              const signerOk = ctx.measureText(`(${signerName}) ${posStr}`).width <= r.w - 6;
+              ctx.font = `${bodyWeight} ${S(12)}px ${fontStack}`;
+              const signerOk = Math.max(ctx.measureText(`(${signerName})  `).width, ctx.measureText(posStr).width) <= r.w - 6;
               if (needH <= r.h && titleOk && signerOk) return k;
             }
             return 0.4;
@@ -4885,7 +4885,7 @@
             curY += lh;
           }
 
-          const signZoneH = Math.max(20, sf(50));
+          const signZoneH = Math.max(24, sf(62));
           const availTextH = Math.max(0, r.y + r.h - curY - signZoneH);
           const maxLines = Math.max(1, Math.floor(availTextH / lh));
           ctx.font = `${bodyWeight} ${sf(12.5)}px ${fontStack}`;
@@ -4910,12 +4910,15 @@
           const signBaseY = r.y + r.h - 6;
           const centerX = r.x + r.w / 2;
           const hasDigitalSig = Boolean(sigMap[tierKey]);
-          sigAnchors[tierKey] = { cx: centerX, bottomY: signBaseY - sf(22), k: fitK };
+          // รูปแบบลงนาม 3 บรรทัดกึ่งกลาง: (ชื่อ-สกุล) / ตำแหน่ง / วันที่ — ลายเซ็นอยู่เหนือชื่อ
+          const sgGap = Math.max(7, sf(16));
+          const nameY = signBaseY - sgGap * 2;
+          sigAnchors[tierKey] = { cx: centerX, bottomY: nameY - sf(15), k: fitK };
           ctx.textAlign = 'center';
-          ctx.font = `${sigWeight} ${sf(12)}px ${fontStack}`;
-          ctx.fillText(hasDigitalSig ? '(ลงชื่อ)                                      ' : `(ลงชื่อ) ${signedLbl}`, centerX, signBaseY - sf(27));
-          ctx.font = `${bodyWeight} ${sf(11.4)}px ${fontStack}`;
-          ctx.fillText(`(${signerName}) ${posStr}`, centerX, signBaseY - sf(13.5));
+          ctx.font = `${bodyWeight} ${sf(12)}px ${fontStack}`;
+          const nameShown = String(signerName || '').trim().replace(/\s+/g, '  ');
+          ctx.fillText(nameShown ? `(${nameShown})` : '(.............................................)', centerX, nameY);
+          ctx.fillText(posStr || '', centerX, signBaseY - sgGap);
           ctx.fillText(eData.endorseDate, centerX, signBaseY);
           ctx.restore();
 
