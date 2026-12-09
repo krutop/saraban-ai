@@ -2218,6 +2218,20 @@
     .mu-modal-body h4 { margin: 14px 0 6px; font-size: 14.5px; color: var(--brand, #1e3a8a); }
     .mu-kv { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: 13.5px; margin-bottom: 6px; }
     .mu-kv span { color: var(--muted, #64748b); }
+    .mu-att { border: 1px solid var(--border, #e2e8f0); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: #fbfcfe; }
+    .mu-att-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13.5px; }
+    .mu-att-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px dashed var(--border, #e2e8f0); font-size: 13.5px; flex-wrap: wrap; }
+    .mu-att-name { word-break: break-word; }
+    .mu-att-name small { color: var(--muted, #64748b); }
+    .mu-att-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .mu-att-btns .btn { padding: 3px 9px; font-size: 12.5px; }
+    .mu-att-tools { display: flex; gap: 8px; margin-bottom: 10px; }
+    .mu-att-view { background: #e9edf3; border-radius: 8px; padding: 10px; max-height: 70vh; overflow: auto; }
+    .mu-att-page canvas { width: 100%; height: auto; display: block; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+    .mu-att-page + .mu-small { text-align: center; margin: 4px 0 10px; }
+    .mu-att-pick { padding: 6px 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 6px; }
+    body.mu-role-staff .mu-att .btn[data-att="del"] { display: none; }
+    @media print { #muAttach { display: none !important; } }
     /* ซ่อนส่วนที่ไม่เกี่ยวข้องตามบทบาท */
     body.mu-in:not(.mu-admin) #btnOpenSettingsModal,
     body.mu-in:not(.mu-admin) #btnQuickEditPersonnel,
@@ -3564,7 +3578,12 @@
       function normalizeThaiYear(y) {
         let n = Number(y);
         if (!isFinite(n)) return NaN;
-        if (n < 100) n += 2500;
+        if (n < 100) {
+          n += 2500;
+          // ปีสองหลักที่ได้ปีเก่าเกินจริง (เช่น "25" จาก ๒๕๖๙ ที่ถูกตัด) ให้ใช้ปีปัจจุบัน
+          const curBE = new Date().getFullYear() + 543;
+          if (n < curBE - 5) n = curBE;
+        }
         if (n > 2400) n -= 543;
         return n;
       }
@@ -3575,7 +3594,10 @@
 
       function parseThaiDate(str) {
         if (!str) return null;
-        const s = thaiDigitsToArabic(String(str));
+        const s = thaiDigitsToArabic(String(str)).replace(new RegExp('(' + TH_MONTH_RX + ')\\s*(\\d(?:\\s?\\d){1,3})(?!\\d)', 'g'), (m, mon, yr) => {
+          const j = yr.replace(/\s/g, '');
+          return /^25\d\d$/.test(j) ? mon + ' ' + j : m;
+        });
         let m = s.match(new RegExp('(\\d{1,2})\\s*(' + TH_MONTH_RX + ')\\s*(?:พ\\.\\s*ศ\\.\\s*)?(\\d{2,4})'));
         if (m) {
           const mi = monthIndexFromThai(m[2]);
@@ -6551,17 +6573,26 @@
             const page = await pdfDoc.getPage(p);
             const tc = await page.getTextContent();
             let lastY = null;
+            let lastXEnd = null;
             let lineBuf = '';
             const lines = [];
             (tc.items || []).forEach(item => {
-              const y = item.transform ? Math.round(item.transform[5]) : 0;
+              const tr = item.transform || [1, 0, 0, 1, 0, 0];
+              const y = Math.round(tr[5]);
+              const x = tr[4];
+              const fontSize = Math.hypot(tr[0], tr[1]) || item.height || 10;
+              const str = item.str || '';
               if (lastY !== null && Math.abs(y - lastY) > 6) {
                 if (lineBuf.trim()) lines.push(lineBuf.trim());
-                lineBuf = item.str || '';
+                lineBuf = str;
               } else {
-                lineBuf += (lineBuf && item.str ? ' ' : '') + (item.str || '');
+                // ต่อข้อความตามระยะห่างจริง: ไม่แทรกเว้นวรรคกลางคำ/ตัวเลขที่ PDF แยกเป็นหลายช่วง (เช่น ๒๕|๖๙)
+                const gap = lastXEnd === null ? 0 : x - lastXEnd;
+                const needSpace = lineBuf && str && !/\s$/.test(lineBuf) && !/^\s/.test(str) && gap > fontSize * 0.22;
+                lineBuf += (needSpace ? ' ' : '') + str;
               }
               lastY = y;
+              lastXEnd = x + (item.width || 0);
             });
             if (lineBuf.trim()) lines.push(lineBuf.trim());
             pageTexts.push(lines.join('\n'));
@@ -6653,7 +6684,7 @@
           return clone;
         }
 
-        const norm = thaiDigitsToArabic(rawText)
+        let norm = thaiDigitsToArabic(rawText)
           .replace(/\r\n/g, '\n')
           .replace(/[ \t]+/g, ' ')
           // OCR often splits numbers: "256 9" -> "2569", "09.0 0 น." -> "09.00 น."
@@ -6662,6 +6693,11 @@
           .trim();
 
         const thaiMonthsPattern = '(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)';
+        // ปี พ.ศ. ที่ถูกแยกด้วยช่องว่างหลังชื่อเดือน เช่น "ธันวาคม 25 69" → "ธันวาคม 2569"
+        norm = norm.replace(new RegExp('(' + thaiMonthsPattern + ')\\s*(\\d(?:\\s?\\d){1,3})(?!\\d)', 'g'), (m, mon, yr) => {
+          const j = yr.replace(/\s/g, '');
+          return /^25\d\d$/.test(j) ? mon + ' ' + j : m;
+        });
 
         // 1. Extract Document Number (ที่ ...)
         let docNo = '';
@@ -10333,6 +10369,7 @@
           if (next !== doc) next._noPayload = false;
           muApplySummary(next, full);
           muApplyServerInfo(next, full);
+          next._att = full.attachments || [];
           next._syncedSig = muHash(muSerialize(next));
           const idx = documents.findIndex(d => d.id === doc.id);
           if (idx !== -1) documents[idx] = next;
@@ -10553,7 +10590,7 @@
           else if (!s) tag.innerHTML = '<span class="mu-pill warn">ยังไม่ได้บันทึกขึ้นระบบกลาง</span>';
           else {
             const where = (s.stage === 'distributed' || s.stage === 'filed') ? s.stageLabel : `อยู่ที่ ${MU_ROLE_LABEL[s.holderRole] || '-'}`;
-            tag.innerHTML = `<span class="mu-pill">ทะเบียนรับ ${escapeHtml(s.regNo || '')}</span> <span class="mu-pill ${s.myTurn ? 'turn' : ''}">${s.myTurn ? (MU.user.role === 'staff' ? '● รอท่านกดรับทราบ' : '● รอท่านดำเนินการ') : escapeHtml(where)}</span>`;
+            tag.innerHTML = `<span class="mu-pill">ทะเบียนรับ ${escapeHtml(s.regNo || '')}</span>${s.attachmentCount ? ` <span class="mu-pill">📎 ${s.attachmentCount} ไฟล์</span>` : ''} <span class="mu-pill ${s.myTurn ? 'turn' : ''}">${s.myTurn ? (MU.user.role === 'staff' ? '● รอท่านกดรับทราบ' : '● รอท่านดำเนินการ') : escapeHtml(where)}</span>`;
           }
           cell.appendChild(tag);
           const del = tr.querySelector('.btn-delete-doc');
@@ -10572,6 +10609,7 @@
       function muAfterRender() {
         if (!MU.user) return;
         muRenderBanner();
+        muRenderAttachments();
         muUpdateHeader();
       }
 
@@ -10839,6 +10877,9 @@
           } else {
             const keepTurn = d._srv;
             muApplySummary(d, Object.assign({}, keepTurn || {}, s));
+            if (d._att && Number(s.attachmentCount || 0) !== d._att.length) {
+              muApi('listAttachments', { id: d.id }).then(l => { d._att = l; if (d.id === activeDocId) muRenderAttachments(); }).catch(() => {});
+            }
           }
         });
         list.forEach(s => { if (!docs.some(d => d.id === s.id)) docs.push(muDocFromSummary(s)); });
@@ -10970,6 +11011,202 @@
           } catch (e) { muRenderSetup(e.message); }
         };
       }
+
+
+      // ---------- สิ่งที่ส่งมาด้วย: แนบได้หลายไฟล์ต่อหนังสือ ----------
+      MU.pendingAtt = [];
+      const MU_ATT_ACCEPT = '.pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip';
+      const MU_EXT_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', txt: 'text/plain', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', zip: 'application/zip' };
+
+      function muMimeOf(file) {
+        if (file.type) return file.type;
+        const ext = String(file.name || '').split('.').pop().toLowerCase();
+        return MU_EXT_MIME[ext] || 'application/octet-stream';
+      }
+      function muSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+      function muFileIcon(mime) {
+        if (/pdf/.test(mime)) return '📕'; if (/^image\//.test(mime)) return '🖼️'; if (/word/.test(mime)) return '📘';
+        if (/sheet|excel/.test(mime)) return '📗'; if (/presentation|powerpoint/.test(mime)) return '📙'; if (/zip/.test(mime)) return '🗜️'; return '📄';
+      }
+      function muFileToB64(file) {
+        return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
+      }
+
+      async function muAddAttachments(doc, files) {
+        files = Array.from(files || []).filter(Boolean);
+        if (!files.length) return;
+        if (!doc._srv) await muFlush();
+        if (!doc._srv) { showToast('ยังบันทึกหนังสือขึ้นระบบกลางไม่สำเร็จ จึงยังแนบไฟล์ไม่ได้'); return; }
+        let ok = 0;
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          if (f.size > 20 * 1024 * 1024) { showToast(`"${f.name}" ใหญ่เกิน 20 MB — ข้ามไฟล์นี้`); continue; }
+          setSaveStatus(`กำลังอัปโหลดสิ่งที่ส่งมาด้วย ${i + 1}/${files.length}: ${f.name}`, 'on');
+          try {
+            const r = await muApi('uploadAttachment', { id: doc.id, file: { name: f.name, mime: muMimeOf(f), base64: await muFileToB64(f) } });
+            doc._att = r.attachments; ok++;
+            if (doc._srv) doc._srv.attachmentCount = r.attachments.length;
+            muRenderAttachments();
+          } catch (err) { showToast(`แนบ "${f.name}" ไม่สำเร็จ: ${err.message}`); }
+        }
+        setSaveStatus(`แนบสิ่งที่ส่งมาด้วยแล้ว ${ok} ไฟล์ ` + getNowTimeShort(), ok ? 'on' : 'warn');
+        if (ok) { showToast(`แนบสิ่งที่ส่งมาด้วย ${ok} ไฟล์เรียบร้อย`); renderRegisterTable(); }
+      }
+
+      function muRenderAttachments() {
+        const paper = document.getElementById('docPaperContent');
+        if (!paper || !MU.user) return;
+        let box = document.getElementById('muAttach');
+        if (!box) { box = document.createElement('div'); box.id = 'muAttach'; paper.parentNode.insertBefore(box, paper); }
+        const doc = getActiveDoc();
+        if (doc._sample) { box.innerHTML = ''; return; }
+        const list = doc._att || [];
+        const count = doc._att ? list.length : ((doc._srv && doc._srv.attachmentCount) || 0);
+        const canEdit = muCanEdit(doc);
+        box.innerHTML = `<div class="mu-att">
+          <div class="mu-att-head"><strong>📎 สิ่งที่ส่งมาด้วย (ไฟล์แนบ) ${count ? count + ' ไฟล์' : ''}</strong>
+            ${canEdit ? `<label class="btn btn-secondary btn-sm" title="เลือกได้หลายไฟล์">+ เพิ่มไฟล์แนบ<input type="file" id="muAttInput" multiple accept="${MU_ATT_ACCEPT}" hidden></label>` : ''}</div>
+          ${doc._att ? (list.length ? list.map((a, i) => `<div class="mu-att-row" data-fid="${escapeHtml(a.id)}">
+              <span class="mu-att-name">${muFileIcon(a.mime)} ${i + 1}. ${escapeHtml(a.name)} <small>${muSize(a.size || 0)}</small></span>
+              <span class="mu-att-btns"><button type="button" class="btn btn-secondary btn-sm" data-att="view">เปิดดู/พิมพ์</button><button type="button" class="btn btn-secondary btn-sm" data-att="dl">ดาวน์โหลด</button>${canEdit ? '<button type="button" class="btn btn-secondary btn-sm" data-att="del">ลบ</button>' : ''}</span></div>`).join('')
+            : `<div class="mu-small">ยังไม่มีไฟล์แนบ${canEdit ? ' — กด "+ เพิ่มไฟล์แนบ" (PDF รูปภาพ Word Excel ได้หลายไฟล์)' : ''}</div>`)
+            : '<div class="mu-small">กำลังโหลดรายการไฟล์แนบ...</div>'}
+        </div>`;
+        const inp = document.getElementById('muAttInput');
+        if (inp) inp.onchange = function () { const fs = Array.from(this.files || []); this.value = ''; muAddAttachments(doc, fs); };
+        box.querySelectorAll('[data-att]').forEach(b => b.onclick = () => {
+          const fid = b.closest('[data-fid]').getAttribute('data-fid');
+          const meta = list.find(x => x.id === fid);
+          const act = b.getAttribute('data-att');
+          if (act === 'del') {
+            if (!b.classList.contains('is-confirm')) { b.classList.add('is-confirm'); b.textContent = 'กดอีกครั้งเพื่อลบ'; setTimeout(() => { if (b.isConnected) { b.classList.remove('is-confirm'); b.textContent = 'ลบ'; } }, 3000); return; }
+            b.disabled = true;
+            muApi('deleteAttachment', { id: doc.id, fileId: fid }).then(r => { doc._att = r.attachments; if (doc._srv) doc._srv.attachmentCount = r.attachments.length; muRenderAttachments(); showToast('ลบไฟล์แนบแล้ว'); })
+              .catch(err => { b.disabled = false; showToast(err.message); });
+            return;
+          }
+          muOpenAttachment(doc, meta, act === 'dl');
+        });
+      }
+
+      async function muFetchAttachment(doc, meta) {
+        const r = await muApi('getAttachment', { id: doc.id, fileId: meta.id });
+        const bytes = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0));
+        return new Blob([bytes], { type: r.mime || meta.mime });
+      }
+
+      async function muOpenAttachment(doc, meta, downloadOnly) {
+        let blob;
+        showToast('กำลังโหลดไฟล์ "' + meta.name + '"...');
+        try { blob = await muFetchAttachment(doc, meta); } catch (err) { showToast('เปิดไฟล์ไม่สำเร็จ: ' + err.message); return; }
+        const url = URL.createObjectURL(blob);
+        if (downloadOnly) {
+          const a = document.createElement('a'); a.href = url; a.download = meta.name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          return;
+        }
+        const m = muModal('สิ่งที่ส่งมาด้วย: ' + meta.name, `<div class="mu-att-tools"><a class="btn btn-primary btn-sm" href="${url}" target="_blank" rel="noopener">เปิดในแท็บใหม่ / พิมพ์</a> <a class="btn btn-secondary btn-sm" href="${url}" download="${escapeHtml(meta.name)}">ดาวน์โหลด</a></div><div id="muAttView" class="mu-att-view"><div class="mu-small">กำลังแสดงผล...</div></div>`);
+        const view = m.querySelector('#muAttView');
+        try {
+          if (/pdf/.test(meta.mime) && window.pdfjsLib) {
+            const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+            view.innerHTML = '';
+            const max = Math.min(pdf.numPages, 40);
+            for (let i = 1; i <= max; i++) {
+              const page = await pdf.getPage(i);
+              const vp = page.getViewport({ scale: 1.5 });
+              const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+              await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              const wrap = document.createElement('div'); wrap.className = 'mu-att-page'; wrap.appendChild(c);
+              const lab = document.createElement('div'); lab.className = 'mu-small'; lab.textContent = `หน้า ${i}/${pdf.numPages}`;
+              view.appendChild(wrap); view.appendChild(lab);
+            }
+            if (pdf.numPages > max) view.insertAdjacentHTML('beforeend', `<div class="mu-small">แสดง ${max} หน้าแรก — เปิดในแท็บใหม่เพื่อดูทั้งหมด</div>`);
+          } else if (/^image\//.test(meta.mime)) {
+            view.innerHTML = `<img src="${url}" alt="${escapeHtml(meta.name)}" style="max-width:100%;display:block;margin:0 auto">`;
+          } else if (/^text\//.test(meta.mime)) {
+            view.innerHTML = `<pre style="white-space:pre-wrap">${escapeHtml(await blob.text())}</pre>`;
+          } else {
+            view.innerHTML = '<div class="mu-small">ไฟล์ชนิดนี้แสดงในหน้าเว็บไม่ได้ — กด "ดาวน์โหลด" แล้วเปิดด้วยโปรแกรมในเครื่อง (Word / Excel / PowerPoint)</div>';
+          }
+        } catch (err) { view.innerHTML = `<div class="mu-error">แสดงไฟล์ไม่ได้: ${escapeHtml(err.message)}</div>`; }
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) URL.revokeObjectURL(url); });
+      }
+
+      // อัปโหลดหลายไฟล์พร้อมกัน: เลือกไฟล์หนังสือหลัก ที่เหลือเป็นสิ่งที่ส่งมาด้วย
+      function muGuessMain(files) {
+        const score = f => {
+          const n = f.name.toLowerCase(); let s = 0;
+          if (/สิ่งที่ส่งมาด้วย|แนบ|att|enclos|แบบฟอร์ม|ฟอร์ม|form/.test(n)) s -= 5;
+          if (/หนังสือ|บันทึก|letter|ว\s?\d|ศธ/.test(n)) s += 3;
+          if (/pdf/.test(muMimeOf(f))) s += 1;
+          return s;
+        };
+        let best = 0;
+        files.forEach((f, i) => { if (score(f) > score(files[best])) best = i; });
+        return best;
+      }
+
+      function muChooseMain(files) {
+        const analyzable = files.filter(f => /pdf|^image\/|^text\//.test(muMimeOf(f)));
+        if (!analyzable.length) { showToast('ต้องมีไฟล์หนังสือหลักเป็น PDF หรือรูปภาพอย่างน้อย 1 ไฟล์'); return; }
+        const guess = files.indexOf(analyzable[muGuessMain(analyzable)]);
+        const m = muModal('เลือกไฟล์หนังสือหลัก', `
+          <p class="mu-small" style="margin-top:0">เลือก ${files.length} ไฟล์ — ระบบจะให้ AI อ่าน <strong>หนังสือหลัก</strong> 1 ไฟล์ ไฟล์อื่นจะแนบเป็น <strong>สิ่งที่ส่งมาด้วย</strong> ของหนังสือฉบับเดียวกัน</p>
+          ${files.map((f, i) => {
+            const can = /pdf|^image\/|^text\//.test(muMimeOf(f));
+            return `<label class="mu-chk mu-att-pick"><input type="radio" name="muMain" value="${i}" ${i === guess ? 'checked' : ''} ${can ? '' : 'disabled'}> ${muFileIcon(muMimeOf(f))} ${escapeHtml(f.name)} <small class="mu-small">${muSize(f.size)}${can ? '' : ' · แนบได้อย่างเดียว'}</small></label>`;
+          }).join('')}
+          <button type="button" class="btn btn-primary btn-sm" id="muMainGo" style="margin-top:8px">เริ่มวิเคราะห์หนังสือหลัก และแนบไฟล์ที่เหลือ</button>`);
+        m.querySelector('#muMainGo').onclick = () => {
+          const idx = Number((m.querySelector('input[name="muMain"]:checked') || {}).value || guess);
+          MU.pendingAtt = files.filter((_, i) => i !== idx);
+          m.remove();
+          handleAutoFileUpload(files[idx]);
+        };
+      }
+
+      if (fileInput) {
+        fileInput.multiple = true;
+        fileInput.setAttribute('accept', MU_ATT_ACCEPT);
+      }
+      const muSelName = document.getElementById('selectedFileName');
+      if (muSelName && muSelName.firstChild && muSelName.firstChild.nodeType === 3) {
+        muSelName.firstChild.textContent = 'คลิกเลือกไฟล์หนังสือราชการ (เลือกได้หลายไฟล์ — หนังสือหลัก + สิ่งที่ส่งมาด้วย) หรือลากไฟล์มาวางที่นี่';
+      }
+      document.addEventListener('change', function (e) {
+        if (e.target !== fileInput || !MU.user || isAnalyzingUpload) return;
+        const files = Array.from(fileInput.files || []);
+        if (files.length < 2) { MU.pendingAtt = []; return; }
+        e.stopImmediatePropagation();
+        fileInput.value = '';
+        muChooseMain(files);
+      }, true);
+      document.addEventListener('drop', function (e) {
+        if (!MU.user || !fileDropzone || !fileDropzone.contains(e.target) || isAnalyzingUpload) return;
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        if (files.length < 2) { MU.pendingAtt = []; return; }
+        e.preventDefault(); e.stopImmediatePropagation();
+        fileDropzone.classList.remove('dragover');
+        muChooseMain(files);
+      }, true);
+
+      const muOrigHandleUpload = handleAutoFileUpload;
+      handleAutoFileUpload = async function (file) {
+        const before = new Set(documents.map(d => d.id));
+        const pending = MU.pendingAtt || [];
+        MU.pendingAtt = [];
+        await muOrigHandleUpload(file);
+        if (!MU.user || !pending.length) return;
+        let nd = null;
+        for (let i = 0; i < 120 && !nd; i++) {
+          nd = documents.find(d => !before.has(d.id) && !d._sample);
+          if (!nd) await new Promise(r => setTimeout(r, 500));
+        }
+        if (!nd) { showToast('ไม่พบหนังสือที่เพิ่งวิเคราะห์ จึงยังไม่ได้แนบไฟล์ — แนบเองได้ในส่วนที่ 1'); return; }
+        nd._att = nd._att || [];
+        await muAddAttachments(nd, pending);
+      };
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
       window.SarabanMU = {
