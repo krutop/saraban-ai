@@ -2202,6 +2202,7 @@
     .mu-menu > button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; color: inherit; }
     .mu-menu > button:hover { background: var(--surface-subtle, #f1f5f9); }
     body:not(.mu-admin) .mu-admin-only { display: none !important; }
+    .mu-readonly-note { margin-top: 6px; padding: 8px 12px; border-radius: 6px; background: #f1f5f9; border: 1px dashed #94a3b8; color: #334155; font-size: 12.8px; }
     .mu-notif { width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 0; }
     .mu-n-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); }
     .mu-n-item { padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); font-size: 13.5px; cursor: pointer; white-space: pre-wrap; }
@@ -10413,6 +10414,26 @@
       const MU_API_URL = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec';
       const MU_ROLE_LABEL = { clerk: 'เจ้าหน้าที่ธุรการ', deputy: 'รองผู้อำนวยการโรงเรียน', director: 'ผู้อำนวยการโรงเรียน', staff: 'ครู/บุคลากร' };
       const MU_TIER_OF_ROLE = { clerk: 1, deputy: 2, director: 3 };
+      // รองผู้อำนวยการเกษียนแทน ผอ. ได้กรณีเดียว: ได้รับแต่งตั้งให้รักษาการในตำแหน่งผู้อำนวยการ
+      function muIsActing() {
+        return Boolean(MU.user && MU.user.role === 'deputy' && MU.settings && MU.settings.actingDirectorId && MU.settings.actingDirectorId === MU.user.id);
+      }
+      function muActingPos() {
+        const sc = String((MU.settings && MU.settings.schoolName) || '').trim();
+        return 'รักษาการในตำแหน่งผู้อำนวยการ' + (sc ? (/^โรงเรียน/.test(sc) ? sc : 'โรงเรียน' + sc) : 'โรงเรียน');
+      }
+      function muActsAtDirector(doc) {
+        const s = doc && doc._srv;
+        return Boolean(s && muIsActing() && s.stage === 'director' && s.holderRole === 'director');
+      }
+      function muEffTier(doc) {
+        return muActsAtDirector(doc) ? 3 : MU_TIER_OF_ROLE[MU.user.role];
+      }
+      function muOwnsStage(doc) {
+        const s = doc && doc._srv, me = MU.user;
+        if (!s || !me) return false;
+        return (s.stage === me.role && s.holderRole === me.role) || muActsAtDirector(doc);
+      }
       const MU_STAGE_ALLOWED = { clerk: [1], deputy: [2], director: [3], returned: [4, 5], distributed: [5, 6], filed: [6] };
       const MU = {
         user: null, token: '', settings: {}, directory: [], unread: 0,
@@ -10682,7 +10703,7 @@
       savePersonnelSettings = function () {
         muOrigSavePersonnel();
         if (!MU.user) return;
-        const tier = MU_TIER_OF_ROLE[MU.user.role];
+        const tier = muEffTier(getActiveDoc());
         if (!tier) return;
         const key = 'tier' + tier;
         const cur = schoolPersonnel.signatures[key] || '';
@@ -10725,12 +10746,13 @@
       // ชื่อ ตำแหน่ง และลายเซ็นของแต่ละระดับ มาจากผู้ที่เกษียนจริง / ผู้ใช้ตามบทบาท
       function muPrepareTiers(doc) {
         const end = doc._end || {};
-        const me = MU.user, myTier = MU_TIER_OF_ROLE[me.role];
+        const me = MU.user, myTier = muEffTier(doc);
+        const myPos = myTier === 3 && muActsAtDirector(doc) ? muActingPos() : me.position;
         const defs = { 1: ['clerk', 'clerkName', 'clerkPos', endTier1Name], 2: ['deputy', 'deputyName', 'deputyPos', endTier2Name], 3: ['director', 'directorName', 'directorPos', endTier3Name] };
         [1, 2, 3].forEach(n => {
           const [role, nameKey, posKey, nameInput] = defs[n];
           const e = end[n];
-          const person = e ? { name: e.name, position: e.position } : (myTier === n ? { name: me.name, position: me.position } : muDirFirst(role));
+          const person = e ? { name: e.name, position: e.position } : (myTier === n ? { name: me.name, position: myPos } : muDirFirst(role));
           if (person) {
             schoolPersonnel[nameKey] = person.name || '';
             schoolPersonnel[posKey] = person.position || MU_ROLE_LABEL[role];
@@ -10744,11 +10766,11 @@
       }
 
       function muLockTiers(doc) {
-        const s = doc._srv, me = MU.user, myTier = MU_TIER_OF_ROLE[me.role];
+        const s = doc._srv, me = MU.user, myTier = muEffTier(doc);
         [1, 2, 3].forEach(n => {
           const box = document.getElementById('tier' + n + 'ConfigBox');
           if (!box) return;
-          const editable = doc._sample || (s && myTier === n && s.stage === me.role && s.holderRole === me.role);
+          const editable = doc._sample || (s && myTier === n && muOwnsStage(doc));
           box.classList.toggle('mu-locked', !editable);
           box.querySelectorAll('input, textarea, select, button').forEach(el => {
             if (el.id === 'chkHasDeputyInline') { el.disabled = !me.isAdmin; return; }
@@ -10759,7 +10781,7 @@
           if (!editable) {
             if (!note) { note = document.createElement('div'); note.className = 'mu-tier-note'; box.insertBefore(note, box.firstChild); }
             const e = (doc._end || {})[n];
-            note.textContent = e ? `เกษียนแล้วโดย ${e.name} (${e.date || ''}) — แก้ไขได้เฉพาะผู้เกษียน` : `ระดับนี้แก้ไขได้เฉพาะ${MU_ROLE_LABEL[['', 'clerk', 'deputy', 'director'][n]]}เมื่อหนังสือถึงขั้นตอนของตน`;
+            note.textContent = e ? `เกษียนแล้วโดย ${e.name} (${e.date || ''}) — แก้ไขได้เฉพาะผู้เกษียน` : `ระดับนี้แก้ไขได้เฉพาะ${MU_ROLE_LABEL[['', 'clerk', 'deputy', 'director'][n]]}${n === 3 ? ' (หรือรองผู้อำนวยการที่รักษาการในตำแหน่งผู้อำนวยการ)' : ''}เมื่อหนังสือถึงขั้นตอนของตน`;
           } else if (note) note.remove();
         });
       }
@@ -10855,7 +10877,11 @@
         if (!need) return '';
         const [role, stages] = need;
         if (stages.indexOf(s.stage) === -1) return `ขั้นตอนนี้ยังไม่ถึง — หนังสืออยู่ที่${s.holderLabel || s.stageLabel}`;
-        if (role && me.role !== role) return `ขั้นตอนนี้เป็นของ${MU_ROLE_LABEL[role]} (ท่านเข้าระบบในฐานะ${MU_ROLE_LABEL[me.role]})`;
+        const actingOk = role === 'director' && muActsAtDirector(doc);
+        if (role && me.role !== role && !actingOk) {
+          if (role === 'director' && me.role === 'deputy') return 'รองผู้อำนวยการเกษียนสั่งการแทนผู้อำนวยการได้เฉพาะเมื่อได้รับแต่งตั้งให้รักษาการในตำแหน่งผู้อำนวยการเท่านั้น';
+          return `ขั้นตอนนี้เป็นของ${MU_ROLE_LABEL[role]} (ท่านเข้าระบบในฐานะ${MU_ROLE_LABEL[me.role]})`;
+        }
         if (!role && me.role !== s.holderRole) return `ขั้นตอนนี้เป็นของ${MU_ROLE_LABEL[s.holderRole]}`;
         return '';
       }
@@ -10875,7 +10901,7 @@
           r = await muApi('endorse', { id: doc.id, text: tierText(lvl), date: dateTxt, option: lvl === 3 && endTier3Mode ? endTier3Mode.value : '', useSignature: true });
           msg = 'ส่งต่อแล้ว' + (r.notified && r.notified.length ? ' — แจ้งเตือน ' + muNotifiedText(r.notified) : '');
           doc._end = doc._end || {};
-          doc._end[lvl] = { name: MU.user.name, position: MU.user.position, signature: MU.user.signature, date: dateTxt };
+          doc._end[lvl] = { name: MU.user.name, position: lvl === 3 && muIsActing() && MU.user.role === 'deputy' ? muActingPos() : MU.user.position, signature: MU.user.signature, date: dateTxt, acting: lvl === 3 && MU.user.role === 'deputy' };
         } else if (action === 'return-to-1' || action === 'return-from-3') {
           const noteEl = document.getElementById('rfReturnNoteInput');
           r = await muApi('sendBack', { id: doc.id, note: noteEl ? noteEl.value.trim() : '' });
@@ -10895,7 +10921,7 @@
         if (r) {
           if (r.rev) doc._rev = r.rev;
           if (r.stage) { s.stage = r.stage; s.holderRole = r.holderRole || s.holderRole; }
-          s.myTurn = (r.holderRole || s.holderRole) === MU.user.role && s.stage !== 'filed' && s.stage !== 'distributed';
+          s.myTurn = s.stage !== 'filed' && s.stage !== 'distributed' && ((r.holderRole || s.holderRole) === MU.user.role || muActsAtDirector(doc));
         }
         return msg;
       }
@@ -10979,6 +11005,7 @@
             <button type="button" data-mu="profile">โปรไฟล์ / ลายเซ็น / ผูก LINE-Telegram</button>
             <button type="button" data-mu="users" class="mu-admin-only">จัดการผู้ใช้</button>
             <button type="button" data-mu="settings" class="mu-admin-only">ตั้งค่าระบบและการแจ้งเตือน</button>
+            <button type="button" data-mu="acting" class="mu-acting-menu">ผู้รักษาการในตำแหน่งผู้อำนวยการ</button>
             <button type="button" data-mu="logout">ออกจากระบบ</button>
           </div>
           <div id="muNotif" class="mu-menu mu-notif" hidden></div>`;
@@ -10987,7 +11014,7 @@
         document.getElementById('muBell').onclick = ev => { ev.stopPropagation(); muOpenNotif(); };
         bar.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => {
           muToggle('muMenu', false);
-          ({ profile: muOpenProfile, users: muOpenUsers, settings: muOpenSettings, logout: () => muLogout() })[b.getAttribute('data-mu')]();
+          ({ profile: muOpenProfile, users: muOpenUsers, settings: muOpenSettings, acting: muOpenActing, logout: () => muLogout() })[b.getAttribute('data-mu')]();
         });
         document.addEventListener('click', ev => {
           ['muMenu', 'muNotif'].forEach(id => { const m = document.getElementById(id); if (m && !m.hidden && !m.contains(ev.target)) m.hidden = true; });
@@ -11010,7 +11037,9 @@
 
       function muUpdateHeader() {
         const who = document.getElementById('muWho');
-        if (who) who.textContent = `${MU.user.name} · ${MU_ROLE_LABEL[MU.user.role]}${MU.user.isAdmin ? ' · ผู้ดูแล' : ''}`;
+        if (who) who.textContent = `${MU.user.name} · ${MU_ROLE_LABEL[MU.user.role]}${muIsActing() ? ' (รักษาการ ผอ.)' : ''}${MU.user.isAdmin ? ' · ผู้ดูแล' : ''}`;
+        const am = document.querySelector('#muMenu [data-mu="acting"]');
+        if (am) am.style.display = (MU.user.isAdmin || MU.user.role === 'director') ? '' : 'none';
         const c = document.getElementById('muBellCount');
         if (c) c.innerHTML = MU.unread ? `<span class="mu-count">${MU.unread}</span>` : '';
         const mine = documents.filter(d => d._srv && d._srv.myTurn).length;
@@ -11577,7 +11606,7 @@
       };
 
       function muHideFutureTiers(doc) {
-        const end = doc._end || {}, myTier = MU_TIER_OF_ROLE[MU.user.role];
+        const end = doc._end || {}, myTier = muEffTier(doc);
         [1, 2, 3].forEach(n => {
           const box = document.getElementById('tier' + n + 'ConfigBox');
           if (!box) return;
@@ -12057,6 +12086,51 @@
           reload();
         });
       }
+
+      function muOpenActing() {
+        const deps = (MU.directory || []).filter(u => u.role === 'deputy');
+        const cur = (MU.settings && MU.settings.actingDirectorId) || '';
+        const m = muModal('ผู้รักษาการในตำแหน่งผู้อำนวยการ', `
+          <p class="mu-small">ตามสายงาน รองผู้อำนวยการ<strong>ไม่สามารถ</strong>เกษียนสั่งการแทนผู้อำนวยการได้ ยกเว้นกรณีเดียวคือได้รับแต่งตั้งให้<strong>รักษาการในตำแหน่งผู้อำนวยการ</strong> เมื่อตั้งแล้ว รองผู้อำนวยการท่านนั้นจะได้รับแจ้งเตือนและเกษียนสั่งการ ③ ได้ โดยคำเกษียนจะลงตำแหน่ง "${escapeHtml(muActingPos())}" · เมื่อผู้อำนวยการกลับมาปฏิบัติหน้าที่ ให้เลือก "ไม่มีผู้รักษาการ"</p>
+          <label class="mu-f">ผู้รักษาการในตำแหน่งผู้อำนวยการ
+            <select class="input-field" id="actSel"><option value="">— ไม่มีผู้รักษาการ (ผู้อำนวยการปฏิบัติหน้าที่ตามปกติ) —</option>
+            ${deps.map(u => `<option value="${escapeHtml(u.id)}"${u.id === cur ? ' selected' : ''}>${escapeHtml(u.name)} — ${escapeHtml(u.position || 'รองผู้อำนวยการ')}</option>`).join('')}</select></label>
+          ${deps.length ? '' : '<p class="mu-small">ยังไม่มีบัญชีรองผู้อำนวยการในระบบ</p>'}
+          <button type="button" class="btn btn-primary btn-sm" id="actSave">บันทึก</button>`);
+        m.querySelector('#actSave').onclick = e => muBusy(e.target, async () => {
+          const st = await muApi('setActingDirector', { userId: m.querySelector('#actSel').value });
+          MU.settings = Object.assign({}, MU.settings, st);
+          m.remove(); muUpdateHeader(); muRenderAllOrig();
+          showToast(st.actingDirectorId ? `ตั้ง ${st.actingDirectorName} รักษาการในตำแหน่งผู้อำนวยการแล้ว` : 'ยกเลิกผู้รักษาการแล้ว');
+        });
+      }
+
+      // แถบสายงาน: ปุ่มส่งต่อ/สั่งการ แสดงเฉพาะผู้ที่ขั้นตอนนั้นเป็นของตน คนอื่นดูได้อย่างเดียว
+      function muGateRoutingPanel(doc) {
+        if (!MU.user || !doc || doc._sample || !routingActionPanelEl) return;
+        const btns = Array.from(routingActionPanelEl.querySelectorAll('[data-route-action]'));
+        if (!btns.length) return;
+        let why = '';
+        btns.forEach(b => {
+          const w = muRouteCheck(b.getAttribute('data-route-action'), doc);
+          if (w) { b.style.display = 'none'; why = why || w; }
+        });
+        if (btns.every(b => b.style.display === 'none')) {
+          routingActionPanelEl.querySelectorAll('[data-focus-input], #rfReturnNoteInput').forEach(el => { el.style.display = 'none'; });
+          if (!routingActionPanelEl.querySelector('.mu-readonly-note')) {
+            const n = document.createElement('div');
+            n.className = 'mu-readonly-note';
+            n.textContent = '🔒 ' + why + ' — ท่านดูความคืบหน้าได้อย่างเดียว';
+            routingActionPanelEl.appendChild(n);
+          }
+        }
+      }
+      const muOrigRenderRouting = renderRoutingWorkflowUI;
+      renderRoutingWorkflowUI = function () {
+        const r = muOrigRenderRouting.apply(this, arguments);
+        try { muGateRoutingPanel(arguments[0]); } catch (err) {}
+        return r;
+      };
 
       async function muOpenSettings() {
         const m = muModal('ตั้งค่าระบบและการแจ้งเตือน', '<div class="mu-small">กำลังโหลด...</div>');

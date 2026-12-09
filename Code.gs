@@ -220,11 +220,16 @@ API.updateDoc = function (b, user) {
 API.endorse = function (b, user) {
   var d = getDoc_(b.id);
   var level = { clerk: 1, deputy: 2, director: 3 }[d.stage];
-  if (!level || d.stage !== user.role || !isMyTurn_(user, d)) throw new Error('ยังไม่ถึงขั้นตอนที่ท่านต้องเกษียนหนังสือฉบับนี้');
+  var acting = d.stage === 'director' && isActingDirector_(user);
+  if (!level || (d.stage !== user.role && !acting) || !isMyTurn_(user, d)) {
+    if (d.stage === 'director' && user.role === 'deputy') throw new Error('รองผู้อำนวยการเกษียนสั่งการแทนผู้อำนวยการได้เฉพาะเมื่อได้รับแต่งตั้งให้รักษาการในตำแหน่งผู้อำนวยการเท่านั้น');
+    throw new Error('ยังไม่ถึงขั้นตอนที่ท่านต้องเกษียนหนังสือฉบับนี้');
+  }
   var text = String(b.text || '').trim();
   if (!text) throw new Error('กรุณาพิมพ์ข้อความเกษียน');
   var e = {
-    level: level, role: user.role, userId: user.id, name: user.name, position: user.position || ROLES[user.role],
+    level: level, role: acting ? 'director' : user.role, userId: user.id, name: user.name,
+    position: acting ? actingPosition_() : (user.position || ROLES[user.role]), acting: acting,
     text: text.slice(0, 3000), option: clean_(b.option), date: clean_(b.date) || thaiDate_(new Date()),
     signature: b.useSignature === false ? '' : (user.signature || ''), at: nowIso_()
   };
@@ -247,10 +252,10 @@ API.endorse = function (b, user) {
     d.holderRole = next;
     msg = 'เกษียนแล้ว ส่งต่อ' + ROLES[next];
   }
-  addHistory_(d, user, 'เกษียนหนังสือระดับ ' + level + ' — ' + msg);
+  addHistory_(d, user, 'เกษียนหนังสือระดับ ' + level + (acting ? ' (รักษาการในตำแหน่งผู้อำนวยการ)' : '') + ' — ' + msg);
   saveDoc_(d);
 
-  var targets = usersByRole_(d.holderRole);
+  var targets = holderUsers_(d.holderRole);
   var title = next === 'returned'
     ? 'หนังสือสั่งการแล้ว: ' + d.subject
     : 'มีหนังสือรอท่านเกษียน: ' + d.subject;
@@ -454,11 +459,12 @@ API.deleteDoc = function (b, user) {
 
 API.sendBack = function (b, user) {
   var d = getDoc_(b.id);
-  if (d.stage !== user.role || !isMyTurn_(user, d) || (user.role !== 'deputy' && user.role !== 'director')) {
+  var actingSB = d.stage === 'director' && isActingDirector_(user);
+  if ((d.stage !== user.role && !actingSB) || !isMyTurn_(user, d) || (user.role !== 'deputy' && user.role !== 'director')) {
     throw new Error('ส่งกลับได้เฉพาะผู้ที่หนังสืออยู่ในมือ (รอง ผอ. หรือ ผอ.)');
   }
   var target;
-  if (user.role === 'director') target = d.endorse2 || d.originRole === 'deputy' ? 'deputy' : 'clerk';
+  if (d.stage === 'director') target = d.endorse2 || d.originRole === 'deputy' ? 'deputy' : 'clerk';
   else {
     if (d.originRole !== 'clerk') throw new Error('หนังสือฉบับนี้รอง ผอ. ลงรับเอง ไม่มีขั้นธุรการให้ส่งกลับ');
     target = 'clerk';
@@ -469,7 +475,7 @@ API.sendBack = function (b, user) {
   d.stage = target; d.holderRole = target;
   addHistory_(d, user, 'ส่งกลับ' + ROLES[target] + 'ทบทวน — ' + note);
   saveDoc_(d);
-  var sent = notifyUsers_(usersByRole_(target).map(function (u) { return u.id; }),
+  var sent = notifyUsers_(holderUsers_(target).map(function (u) { return u.id; }),
     'หนังสือส่งกลับให้ทบทวน: ' + d.subject,
     'ทะเบียนรับ ' + d.regNo + '\nเรื่อง ' + d.subject + '\nส่งกลับโดย ' + user.name + '\nหมายเหตุ: ' + note, d.id);
   log_(user, 'sendback', d.id, target);
@@ -666,7 +672,32 @@ function isMyTurn_(user, d) {
     return (d.assignees || []).some(function (a) { return a.userId === user.id && !a.ackAt; });
   }
   if (d.stage === 'filed') return false;
+  if (d.holderRole === 'director' && isActingDirector_(user)) return true;
   return d.holderRole === user.role;
+}
+
+/** รองผู้อำนวยการที่ได้รับแต่งตั้งให้รักษาการในตำแหน่งผู้อำนวยการ (กรณีเดียวที่เกษียนแทน ผอ. ได้) */
+function isActingDirector_(user) {
+  if (!user || user.role !== 'deputy') return false;
+  var id = getSettings_().actingDirectorId || '';
+  return !!id && id === user.id;
+}
+
+function actingPosition_() {
+  var school = getSettings_().schoolName || '';
+  return 'รักษาการในตำแหน่งผู้อำนวยการ' + (school ? (/^โรงเรียน/.test(school) ? school : 'โรงเรียน' + school) : 'โรงเรียน');
+}
+
+/** ผู้ใช้ที่ต้องรับแจ้งเมื่อหนังสืออยู่ที่บทบาทนี้ (รวมผู้รักษาการ ผอ.) */
+function holderUsers_(role) {
+  var list = usersByRole_(role);
+  if (role === 'director') {
+    var id = getSettings_().actingDirectorId || '';
+    if (id) readAll_('Users').forEach(function (u) {
+      if (u.id === id && u.role === 'deputy' && isTrue_(u.active) && !list.some(function (x) { return x.id === u.id; })) list.push(u);
+    });
+  }
+  return list;
 }
 
 function canView_(user, d) {
@@ -677,6 +708,7 @@ function canView_(user, d) {
     case 'clerk':
       return true; // ธุรการดูแลทะเบียนหนังสือรับทั้งหมด
     case 'deputy':
+      if (isActingDirector_(user) && (d.stage === 'director' || !!d.endorse3)) return true;
       return d.originRole === 'deputy' || !!d.endorse2 || d.holderRole === 'deputy';
     case 'director':
       return d.stage === 'director' || !!d.endorse3;
@@ -688,8 +720,10 @@ function canView_(user, d) {
 function permissions_(user, d) {
   var turn = isMyTurn_(user, d);
   var level = { clerk: 1, deputy: 2, director: 3 }[user.role];
+  var actingP = d.stage === 'director' && isActingDirector_(user);
+  if (actingP) level = 3;
   return {
-    endorse: turn && d.stage === user.role,
+    endorse: turn && (d.stage === user.role || actingP),
     level: level || 0,
     edit: turn && ['clerk', 'deputy', 'director', 'returned'].indexOf(d.stage) !== -1 && user.role !== 'staff',
     layout: !!level,
@@ -913,9 +947,32 @@ function publicSettings_() {
   return {
     schoolName: s.schoolName || '', hasDeputy: s.hasDeputy !== 'false', emailEnabled: s.emailEnabled === 'true',
     lineEnabled: !!s.lineToken, telegramEnabled: !!s.telegramToken,
-    telegramBotName: s.telegramBotName || '', lineOaId: s.lineOaId || ''
+    telegramBotName: s.telegramBotName || '', lineOaId: s.lineOaId || '',
+    actingDirectorId: s.actingDirectorId || '', actingDirectorName: actingName_(s.actingDirectorId)
   };
 }
+
+function actingName_(id) {
+  if (!id) return '';
+  var u = readAll_('Users').filter(function (x) { return x.id === id; })[0];
+  return u ? u.name : '';
+}
+
+/** ตั้ง/ยกเลิก รองผู้อำนวยการรักษาการในตำแหน่งผู้อำนวยการ — ผู้ดูแลระบบหรือผู้อำนวยการ */
+API.setActingDirector = function (b, user) {
+  if (!isTrue_(user.isAdmin) && user.role !== 'director') throw new Error('ตั้งผู้รักษาการได้เฉพาะผู้อำนวยการหรือผู้ดูแลระบบ');
+  var id = String(b.userId || '');
+  if (id) {
+    var u = readAll_('Users').filter(function (x) { return x.id === id; })[0];
+    if (!u || u.role !== 'deputy' || !isTrue_(u.active)) throw new Error('ผู้รักษาการในตำแหน่งผู้อำนวยการต้องเป็นบัญชีรองผู้อำนวยการที่ใช้งานอยู่');
+  }
+  var prev = getSettings_().actingDirectorId || '';
+  setSetting_('actingDirectorId', id);
+  log_(user, 'acting-director', '', id ? 'ตั้ง ' + actingName_(id) : 'ยกเลิก ' + actingName_(prev));
+  if (id && id !== prev) notifyUsers_([id], 'ท่านได้รับมอบให้รักษาการในตำแหน่งผู้อำนวยการ', 'ท่านเกษียนสั่งการหนังสือในขั้นตอนของผู้อำนวยการได้จนกว่าจะยกเลิกการรักษาการ\nตั้งค่าโดย ' + user.name, '');
+  if (prev && prev !== id) notifyUsers_([prev], 'สิ้นสุดการรักษาการในตำแหน่งผู้อำนวยการ', 'ยกเลิกโดย ' + user.name, '');
+  return publicSettings_();
+};
 
 function usersByRole_(role) {
   return readAll_('Users').filter(function (u) { return u.role === role && isTrue_(u.active); });
