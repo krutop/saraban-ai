@@ -2204,6 +2204,8 @@
     body:not(.mu-admin) .mu-admin-only { display: none !important; }
     .mu-readonly-note { margin-top: 6px; padding: 8px 12px; border-radius: 6px; background: #f1f5f9; border: 1px dashed #94a3b8; color: #334155; font-size: 12.8px; }
     .mu-notif { width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 0; }
+    /* เมนูชื่อผู้ใช้/กระดิ่งต้องอยู่หน้าแถบแท็บ: ยกหัวเว็บขึ้นเมื่อเมนูเปิด */
+    body.mu-menu-open .app-header { z-index: 700; }
     .mu-n-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); }
     .mu-n-item { padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0); font-size: 13.5px; cursor: pointer; white-space: pre-wrap; }
     .mu-n-item strong { white-space: normal; display: block; }
@@ -11033,7 +11035,14 @@
       function muToggle(id, force) {
         const m = document.getElementById(id); if (!m) return;
         m.hidden = force === undefined ? !m.hidden : !force;
+        muSyncMenuLayer();
       }
+      function muSyncMenuLayer() {
+        const open = ['muMenu', 'muNotif'].some(i => { const e = document.getElementById(i); return e && !e.hidden; });
+        document.body.classList.toggle('mu-menu-open', open);
+      }
+      // เมนูถูกเปิด/ปิดจากหลายที่ (กดนอกเมนู, เปิดรายการแจ้งเตือน) — ตามสถานะจริงเสมอ
+      new MutationObserver(muSyncMenuLayer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
       function muUpdateHeader() {
         const who = document.getElementById('muWho');
