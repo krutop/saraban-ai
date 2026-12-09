@@ -2296,6 +2296,7 @@
     #muPagesBefore, #muPagesAfter { width: 100%; align-self: stretch; }
     #muStampPageLabel { width: 100%; }
     body.mu-tabs .stamped-canvas-box { max-height: none; overflow: visible; }
+    .mu-page-canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 5px rgba(15,23,42,.18); border-radius: 2px; touch-action: none; }
     .mu-fullpage img { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 5px rgba(15,23,42,.18); border-radius: 2px; }
     .mu-fullpage-label { font-size: 12.5px; font-weight: 700; color: var(--ink-secondary, #475569); margin: 6px 0 6px; text-align: center; }
     .mu-stamp-label { color: #dc2626; }
@@ -5639,7 +5640,7 @@
             if (!inst) return;
             if (e.target.id === 'ksBtnDelete') {
               const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
-              const list = ksDocStamps(doc, placement);
+              const list = (typeof muStampListOf === 'function' && muStampListOf(doc, inst.uid)) || ksDocStamps(doc, placement);
               const at = list.findIndex(s => s.uid === inst.uid);
               if (at !== -1) list.splice(at, 1);
               selectedKrubStampUid = '';
@@ -8069,6 +8070,7 @@
                 const jpgImage = await outPdf.embedJpg(stampedJpegUrl);
                 const page = outPdf.addPage([595.28, 841.89]);
                 page.drawImage(jpgImage, { x: 0, y: 0, width: 595.28, height: 841.89 });
+                if (typeof muStampPdfPages === 'function') await muStampPdfPages(outPdf, doc, -1);
               } else if (doc.rawPdfBytes) {
                 outPdf = await PDFDocument.load(doc.rawPdfBytes);
                 const jpgImage = await outPdf.embedJpg(stampedJpegUrl);
@@ -8077,6 +8079,7 @@
                 const p = pages[targetIdx];
                 const { width, height } = p.getSize();
                 p.drawImage(jpgImage, { x: 0, y: 0, width, height });
+                if (typeof muStampPdfPages === 'function') await muStampPdfPages(outPdf, doc, targetIdx);
               } else {
                 outPdf = await PDFDocument.create();
                 const jpgImage = await outPdf.embedJpg(stampedJpegUrl);
@@ -11534,6 +11537,57 @@
         return out;
       }
 
+      MU.otherPages = [];   // [{ n, canvas, img }]
+      function muPageImgEl(url) {
+        MU.imgEls = MU.imgEls || {};
+        if (MU.imgEls[url]) return MU.imgEls[url];
+        const im = new Image();
+        im.onload = () => muDrawOtherPages(getActiveDoc());
+        im.src = url;
+        MU.imgEls[url] = im;
+        return im;
+      }
+
+      function muStampListOf(doc, uid) {
+        const all = (doc && doc.krubStamps) || {};
+        for (const k of Object.keys(all)) {
+          if (Array.isArray(all[k]) && all[k].some(s => s.uid === uid)) return all[k];
+        }
+        return null;
+      }
+
+      // ค้นหาตรายางได้ทุกหน้า (ไม่เฉพาะหน้าที่เกษียน)
+      const muOrigKsFindInst = ksFindInst;
+      ksFindInst = function (doc, uid) {
+        const hit = muOrigKsFindInst(doc, uid);
+        if (hit) return hit;
+        const list = muStampListOf(doc, uid);
+        return list ? list.find(s => s.uid === uid) : null;
+      };
+
+      function muDrawPageCanvas(doc, pg, showUI) {
+        const c = pg.canvas, ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        if (pg.img && pg.img.complete && pg.img.naturalWidth) ctx.drawImage(pg.img, 0, 0, c.width, c.height);
+        pg.rects = [];
+        ksDocStamps(doc, 'page' + pg.n).forEach(inst => {
+          const r = ksDrawStamp(ctx, inst, showUI);
+          if (r) pg.rects.push({ uid: inst.uid, rect: r });
+        });
+      }
+
+      function muDrawOtherPages(doc) {
+        if (!doc) return;
+        (MU.otherPages || []).forEach(pg => { if (pg.docId === doc.id) muDrawPageCanvas(doc, pg, true); });
+      }
+
+      // วาดหน้าอื่นใหม่ทุกครั้งที่หน้าเกษียนถูกวาด (ตรายางเลือก/แก้ไขแล้วเห็นตรงกัน)
+      const muOrigDrawStamped = drawStampedCanvasSync;
+      drawStampedCanvasSync = function (doc, eData, showUI) {
+        muOrigDrawStamped(doc, eData, showUI);
+        if (showUI && MU.user) muDrawOtherPages(doc);
+      };
+
       async function muRenderAllPages(doc) {
         const canvas = document.getElementById('stampedDocCanvas');
         if (!canvas || !doc) return;
@@ -11545,20 +11599,175 @@
         if (before.dataset.sig === sig) return;
         before.dataset.sig = sig;
         before.innerHTML = ''; after.innerHTML = '';
+        MU.otherPages = [];
         let imgs = [];
         try { imgs = await muDocPageImages(doc); } catch (err) { imgs = []; }
         if (getActiveDoc() !== doc || before.dataset.sig !== sig) return;
         const total = imgs.length;
         const stampIdx = placement === 'sheet' ? total + 1 : (placement === 'page2' && total >= 2 ? 2 : 1);
-        const pageHtml = (url, n) => `<div class="mu-fullpage"><div class="mu-fullpage-label">หน้า ${n} จาก ${total}${placement === 'sheet' ? '' : ''}</div><img src="${url}" alt="หน้า ${n}"></div>`;
-        before.innerHTML = imgs.slice(0, stampIdx - 1).map((u, i) => pageHtml(u, i + 1)).join('');
-        after.innerHTML = imgs.slice(stampIdx).map((u, i) => pageHtml(u, stampIdx + i + 1)).join('');
+        MU.stampIdx = stampIdx; MU.pageTotal = total;
+        imgs.forEach((url, i) => {
+          const n = i + 1;
+          if (n === stampIdx) return;
+          const wrap = document.createElement('div');
+          wrap.className = 'mu-fullpage';
+          wrap.innerHTML = `<div class="mu-fullpage-label">หน้า ${n} จาก ${total} <span class="mu-small">(ลากตรายางมาวาง/ย้ายข้ามหน้าได้)</span></div>`;
+          const c = document.createElement('canvas');
+          c.width = 794; c.height = 1123; c.className = 'mu-page-canvas'; c.dataset.muPage = String(n);
+          wrap.appendChild(c);
+          (n < stampIdx ? before : after).appendChild(wrap);
+          const pg = { n, canvas: c, img: muPageImgEl(url), docId: doc.id, rects: [] };
+          MU.otherPages.push(pg);
+          muWirePageCanvas(pg);
+          muDrawPageCanvas(doc, pg, true);
+        });
         let lab = document.getElementById('muStampPageLabel');
-        if (!lab) { lab = document.createElement('div'); lab.id = 'muStampPageLabel'; lab.className = 'mu-fullpage-label mu-stamp-label'; canvas.parentNode.insertBefore(lab, canvas); }
+        if (!lab) { lab = document.createElement('div'); lab.id = 'muStampPageLabel'; lab.className = 'mu-fullpage-label mu-stamp-label'; }
+        canvas.parentNode.insertBefore(lab, canvas);
         lab.textContent = total
           ? (placement === 'sheet' ? `ใบเกษียนแนบท้าย (ต่อจากหนังสือ ${total} หน้า) — ลาก/ย่อขยายกรอบคำเกษียนได้` : `หน้า ${stampIdx} จาก ${total} — หน้าที่ประทับคำเกษียน (ลาก/ย่อขยายกรอบได้ ตัวอักษรจะย่อให้พอดีกรอบอัตโนมัติ)`)
           : 'หน้าที่ประทับคำเกษียน';
-        if (before.innerHTML) canvas.parentNode.insertBefore(lab, canvas); // ป้ายอยู่ติดหน้าที่เกษียน
+      }
+
+      function muCanvasPt(c, e) {
+        const r = c.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height };
+      }
+
+      // ปล่อยตรายางบนหน้าอื่น: ย้ายตรายางไปอยู่หน้านั้น
+      function muDropStampAt(doc, uid, e) {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        if (!el || el.tagName !== 'CANVAS') return false;
+        const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+        let targetKey = null;
+        if (el.id === 'stampedDocCanvas') targetKey = placement;
+        else if (el.dataset && el.dataset.muPage) targetKey = 'page' + el.dataset.muPage;
+        if (!targetKey) return false;
+        const fromList = muStampListOf(doc, uid);
+        const toList = ksDocStamps(doc, targetKey);
+        if (!fromList || fromList === toList) return false;
+        const at = fromList.findIndex(s => s.uid === uid);
+        const inst = fromList[at];
+        const r = ksRect(inst) || { w: 100, h: 60 };
+        const pt = muCanvasPt(el, e);
+        inst.x = Math.round(Math.max(2, Math.min(794 - r.w - 2, pt.x - r.w / 2)));
+        inst.y = Math.round(Math.max(2, Math.min(1123 - r.h - 2, pt.y - r.h / 2)));
+        fromList.splice(at, 1);
+        toList.push(inst);
+        const n = targetKey === 'sheet' ? 'ใบเกษียน' : 'หน้า ' + targetKey.replace('page', '');
+        showToast(`ย้ายตรายางไปที่${n}แล้ว`);
+        return true;
+      }
+
+      function muWirePageCanvas(pg) {
+        const c = pg.canvas;
+        let drag = null;
+        c.addEventListener('pointerdown', e => {
+          if (e.button !== 0) return;
+          const doc = getActiveDoc();
+          const pt = muCanvasPt(c, e);
+          let hit = null, mode = 'move';
+          for (let i = pg.rects.length - 1; i >= 0; i--) {
+            const r = pg.rects[i].rect;
+            if (Math.abs(pt.x - (r.x + r.w + 3)) <= 11 && Math.abs(pt.y - (r.y + r.h + 3)) <= 11) { hit = pg.rects[i]; mode = 'resize'; break; }
+            if (pt.x >= r.x - 3 && pt.x <= r.x + r.w + 3 && pt.y >= r.y - 3 && pt.y <= r.y + r.h + 3) { hit = pg.rects[i]; break; }
+          }
+          if (!hit) {
+            if (selectedKrubStampUid) { selectedKrubStampUid = ''; ksRenderEditor(); ksRedraw(doc, false); }
+            return;
+          }
+          const inst = ksFindInst(doc, hit.uid); if (!inst) return;
+          e.preventDefault();
+          try { c.setPointerCapture(e.pointerId); } catch (err) {}
+          selectedKrubStampUid = inst.uid; selectedEndorseBoxKey = '';
+          ksRenderEditor();
+          const r0 = ksRect(inst) || { w: 100 };
+          drag = { id: e.pointerId, mode, start: pt, o: { x: inst.x, y: inst.y, scale: inst.scale || 1, w: r0.w }, uid: inst.uid };
+          ksRedraw(doc, false);
+        });
+        c.addEventListener('pointermove', e => {
+          if (!drag || e.pointerId !== drag.id) {
+            const pt = muCanvasPt(c, e);
+            c.style.cursor = (pg.rects || []).some(h => pt.x >= h.rect.x && pt.x <= h.rect.x + h.rect.w && pt.y >= h.rect.y && pt.y <= h.rect.y + h.rect.h) ? 'move' : 'default';
+            return;
+          }
+          const doc = getActiveDoc();
+          const inst = ksFindInst(doc, drag.uid); if (!inst) return;
+          const pt = muCanvasPt(c, e);
+          const dx = pt.x - drag.start.x, dy = pt.y - drag.start.y;
+          const r = ksRect(inst) || { w: 100, h: 60 };
+          if (drag.mode === 'move') {
+            inst.x = Math.max(2, Math.min(794 - r.w - 2, Math.round(drag.o.x + dx)));
+            inst.y = Math.max(2, Math.min(1123 - r.h - 2, Math.round(drag.o.y + dy)));
+          } else {
+            inst.scale = Math.max(0.5, Math.min(2.5, drag.o.scale * (drag.o.w + dx) / drag.o.w));
+          }
+          muDrawPageCanvas(doc, pg, true);
+        });
+        const end = e => {
+          if (!drag || e.pointerId !== drag.id) return;
+          const doc = getActiveDoc();
+          const moved = drag.mode === 'move' && muDropStampAt(doc, drag.uid, e);
+          drag = null;
+          ksRedraw(doc, true);
+          if (moved) muDrawOtherPages(doc);
+        };
+        c.addEventListener('pointerup', end);
+        c.addEventListener('pointercancel', end);
+      }
+
+      // ลากตรายางจากหน้าที่เกษียนไปวางหน้าอื่น
+      document.addEventListener('pointerup', function (e) {
+        if (!MU.user || !dragResizeState || dragResizeState.mode !== 'kstamp-move' || !dragResizeState.kstampUid) return;
+        const doc = getActiveDoc();
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        if (el && el.dataset && el.dataset.muPage) {
+          if (muDropStampAt(doc, dragResizeState.kstampUid, e)) setTimeout(() => { ksRedraw(doc, true); muDrawOtherPages(doc); }, 0);
+        }
+      }, true);
+
+      // ประทับตราใหม่: วางที่หน้าแรกของหนังสือเสมอ (ย้ายไปหน้าอื่นได้ด้วยการลาก)
+      const muKsAddBtn = document.getElementById('btnKrubStampAdd');
+      if (muKsAddBtn) {
+        muKsAddBtn.addEventListener('click', function () {
+          if (!MU.user) return;
+          const doc = getActiveDoc();
+          const placement = stampPlacementSelect ? stampPlacementSelect.value : 'page2';
+          if (placement === 'page1' || !MU.otherPages.some(p => p.n === 1)) return;
+          const list = muStampListOf(doc, selectedKrubStampUid);
+          if (!list) return;
+          const at = list.findIndex(s => s.uid === selectedKrubStampUid);
+          const inst = list[at];
+          list.splice(at, 1);
+          ksDocStamps(doc, 'page1').push(inst);
+          ksRedraw(doc, true);
+          muDrawOtherPages(doc);
+          const p1 = MU.otherPages.find(p => p.n === 1);
+          if (p1) p1.canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          showToast('ประทับตราที่หน้า 1 แล้ว — ลากย้ายตำแหน่งหรือลากไปวางหน้าอื่นได้');
+        });
+      }
+
+      // ไฟล์ PDF ที่เกษียนแล้ว: ใส่ตรายางของหน้าอื่น ๆ ลงหน้าของตัวเองด้วย
+      async function muStampPdfPages(outPdf, doc, skipIdx) {
+        const pages = outPdf.getPages();
+        let imgs = [];
+        try { imgs = await muDocPageImages(doc); } catch (err) { imgs = []; }
+        for (let i = 0; i < pages.length; i++) {
+          if (i === skipIdx) continue;
+          const list = ksDocStamps(doc, 'page' + (i + 1));
+          if (!list.length || !imgs[i]) continue;
+          const c = document.createElement('canvas'); c.width = 794 * 2; c.height = 1123 * 2;
+          const ctx = c.getContext('2d');
+          ctx.scale(2, 2);
+          const im = await new Promise(res => { const x = new Image(); x.onload = () => res(x); x.onerror = () => res(null); x.src = imgs[i]; });
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 794, 1123);
+          if (im) ctx.drawImage(im, 0, 0, 794, 1123);
+          list.forEach(inst => ksDrawStamp(ctx, inst, false));
+          const jpg = await outPdf.embedJpg(c.toDataURL('image/jpeg', 0.9));
+          const { width, height } = pages[i].getSize();
+          pages[i].drawImage(jpg, { x: 0, y: 0, width, height });
+        }
       }
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
@@ -11566,6 +11775,15 @@
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
+        stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y })); }); return o; },
+        pdfStampCheck: async () => {
+          const d = getActiveDoc();
+          if (!d.rawPdfBytes || !window.PDFLib) return null;
+          const out = await window.PDFLib.PDFDocument.load(d.rawPdfBytes.slice(0));
+          await muStampPdfPages(out, d, (MU.stampIdx || 1) - 1);
+          const bytes = await out.save();
+          return { pages: out.getPageCount(), bytes: bytes.length, orig: d.rawPdfBytes.byteLength };
+        },
         select: id => muSelectDoc(id, false),
         user: () => MU.user && { name: MU.user.name, role: MU.user.role }
       };
