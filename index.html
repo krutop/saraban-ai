@@ -2232,6 +2232,28 @@
     .mu-att-pick { padding: 6px 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 6px; }
     body.mu-role-staff .mu-att .btn[data-att="del"] { display: none; }
     @media print { #muAttach { display: none !important; } }
+
+    /* ===== UI กระชับ (โหมดเฉพาะงานของฉัน) ===== */
+    body.mu-in .brand-subtitle, body.mu-in #aiStatusChip { display: none !important; }
+    body.mu-in #sec-personnel-strip { display: none !important; }
+    body.mu-in #btnOpenSettingsModal, body.mu-in #btnResimulateAI, body.mu-in #btnExportBackup, body.mu-in #btnImportBackup { display: none !important; }
+    body.mu-in .header-actions { align-items: center; }
+    .mu-collapsible > .card-header { cursor: pointer; user-select: none; }
+    .mu-collapsible > .card-header:hover { background: rgba(29, 78, 216, .035); }
+    .mu-chev { margin-left: 8px; font-size: 13px; color: var(--muted, #64748b); white-space: nowrap; font-weight: 600; }
+    .mu-collapsed > .card-body { display: none !important; }
+    .mu-collapsed { opacity: .92; }
+    .mu-collapsed > .card-header { border-bottom: 0 !important; }
+    .mu-collapsed .card-subtitle { display: none; }
+    body.mu-focus .principle-bar, body.mu-focus .clerical-rules-note, body.mu-focus .exec-quote-footer { display: none !important; }
+    body.mu-focus:not(.mu-fmt-open) .endorse-format-toolbar { display: none !important; }
+    body.mu-focus .tier-config-box.mu-tier-hidden { display: none !important; }
+    .mu-focus-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--brand, #1e3a8a); background: #eef4ff; border: 1px solid #c7d7f5; border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+    .mu-focus-toggle input { margin: 0; }
+    body.mu-focus .stats-strip { gap: 8px; }
+    body.mu-focus .stats-strip > * { padding: 8px 12px !important; }
+    body.mu-focus .card-subtitle { font-size: 12.5px; }
+    .mu-step-hint { font-size: 12.5px; color: var(--muted, #64748b); margin-left: 6px; }
     /* ซ่อนส่วนที่ไม่เกี่ยวข้องตามบทบาท */
     body.mu-in:not(.mu-admin) #btnOpenSettingsModal,
     body.mu-in:not(.mu-admin) #btnQuickEditPersonnel,
@@ -4769,8 +4791,7 @@
 
         function drawTierBox(tierKey, r, numChar, titleStr, bodyStr, signedLbl, signerName, posStr, underlineKeys, noteStr) {
           ctx.save();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-          ctx.fillRect(r.x, r.y, r.w, r.h);
+          // พื้นหลังโปร่งใส: ไม่ทับข้อความในหนังสือต้นฉบับ
           ctx.beginPath();
           ctx.rect(r.x, r.y, r.w, r.h);
           ctx.clip();
@@ -4831,8 +4852,6 @@
 
         function drawStaffBox(r) {
           ctx.save();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-          ctx.fillRect(r.x, r.y, r.w, r.h);
           ctx.beginPath();
           ctx.rect(r.x, r.y, r.w, r.h);
           ctx.clip();
@@ -10511,7 +10530,7 @@
       renderStep5 = function (doc) {
         if (MU.user) muPrepareTiers(doc);
         muOrigRenderStep5(doc);
-        if (MU.user) muLockTiers(doc);
+        if (MU.user) { muLockTiers(doc); muHideFutureTiers(doc); }
       };
 
       const muOrigSavePersonnel = savePersonnelSettings;
@@ -10633,6 +10652,8 @@
         muRenderBanner();
         muRenderYearWarning();
         muRenderAttachments();
+        muSetupCollapsible();
+        muApplySections();
         muUpdateHeader();
       }
 
@@ -10671,7 +10692,7 @@
           } catch (err) { ack.disabled = false; showToast(err.message); }
         };
         const g5 = document.getElementById('muGoStep5');
-        if (g5) g5.onclick = () => { const s5 = document.getElementById('sec-step5'); if (s5) s5.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        if (g5) g5.onclick = () => { MU.secOverride['sec-step5'] = true; muApplySections(); const s5 = document.getElementById('sec-step5'); if (s5) s5.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       }
 
       // ---------- ตรวจสิทธิ์ปุ่มสายงาน แล้วส่งต่อผ่านเซิร์ฟเวอร์ ----------
@@ -11292,6 +11313,113 @@
           renderAll(); scheduleSave();
           showToast(`ปรับปีเป็น ${target} แล้ว ${n} จุด — วันครบกำหนดและการแจ้งเตือนคำนวณใหม่แล้ว`);
         };
+      }
+
+
+      // ---------- UI กระชับ: เปิดเฉพาะส่วนที่ต้องใช้ในขั้นตอนนี้ ----------
+      const MU_SECTIONS = ['sec-register', 'sec-step1', 'sec-step2', 'sec-step3', 'sec-step4', 'sec-step5', 'sec-step6'];
+      MU.focus = muStore('saraban.mu.focus') !== '0';
+      MU.secOverride = {};
+      MU.secDocId = null;
+
+      function muSectionPlan(doc) {
+        const me = MU.user, s = doc && doc._srv;
+        if (me.role === 'staff') return ['sec-register', 'sec-step1'];
+        if (!doc || doc._sample) return ['sec-register', 'sec-step1'];
+        if (s && s.myTurn && ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1) return ['sec-register', 'sec-step1', 'sec-step5'];
+        if (s && s.myTurn) return ['sec-register', 'sec-step1', 'sec-step2', 'sec-step5'];
+        if (me.role === 'director') return ['sec-register', 'sec-step1'];
+        return ['sec-register', 'sec-step1', 'sec-step4'];
+      }
+
+      function muSetupCollapsible() {
+        MU_SECTIONS.forEach(id => {
+          const sec = document.getElementById(id);
+          if (!sec || sec.classList.contains('mu-collapsible')) return;
+          const head = sec.querySelector(':scope > .card-header');
+          if (!head) return;
+          sec.classList.add('mu-collapsible');
+          const chev = document.createElement('span');
+          chev.className = 'mu-chev';
+          head.appendChild(chev);
+          head.addEventListener('click', e => {
+            if (e.target.closest('button, a, input, select, label, textarea')) return;
+            const open = sec.classList.contains('mu-collapsed');
+            MU.secOverride[id] = open;
+            muApplySections();
+          });
+        });
+        // แถบขั้นตอนด้านบน: กดแล้วเปิดส่วนนั้นก่อนเลื่อนไป
+        document.querySelectorAll('.step-pill[data-scroll-to]').forEach(p => {
+          p.addEventListener('click', () => { const id = p.getAttribute('data-scroll-to'); MU.secOverride[id] = true; muApplySections(); }, true);
+        });
+        // ปุ่มสลับโหมด
+        const nav = document.querySelector('.step-nav-inner');
+        if (nav && !document.getElementById('muFocusToggle')) {
+          const t = document.createElement('label');
+          t.className = 'mu-focus-toggle'; t.id = 'muFocusToggle';
+          t.title = 'เปิดเฉพาะส่วนที่ต้องใช้ในขั้นตอนปัจจุบัน — ปิดเพื่อแสดงทุกส่วน';
+          t.innerHTML = '<input type="checkbox" id="muFocusChk"> เฉพาะงานของฉัน';
+          nav.appendChild(t);
+          const chk = t.querySelector('input');
+          chk.checked = MU.focus;
+          chk.addEventListener('change', () => { MU.focus = chk.checked; muStore('saraban.mu.focus', MU.focus ? '1' : '0'); MU.secOverride = {}; muApplySections(); });
+        }
+        // แถบเครื่องมือรูปแบบตัวอักษรในส่วนที่ 5
+        const tb = document.querySelector('.endorse-sheet-toolbar');
+        if (tb && !document.getElementById('muFmtBtn')) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn btn-secondary btn-sm'; b.id = 'muFmtBtn';
+          b.textContent = '🎨 ปรับรูปแบบตัวอักษร';
+          b.onclick = () => { document.body.classList.toggle('mu-fmt-open'); };
+          tb.appendChild(b);
+        }
+        // ย้ายปุ่มที่ใช้ไม่บ่อยเข้าเมนูผู้ใช้
+        const menu = document.getElementById('muMenu');
+        if (menu && !menu.querySelector('[data-mu-proxy]')) {
+          const items = [
+            ['btnResimulateAI', 'ให้ AI วิเคราะห์หนังสือฉบับนี้ใหม่', false],
+            ['btnOpenSettingsModal', 'ตั้งค่าบุคลากร 4 กลุ่ม / ข้อมูลโรงเรียน (เดิม)', true],
+            ['btnExportBackup', 'ส่งออกข้อมูลสำรอง (.json)', true],
+            ['btnImportBackup', 'นำเข้าข้อมูลสำรอง', true]
+          ];
+          const logout = menu.querySelector('[data-mu="logout"]');
+          items.forEach(([id, label, adminOnly]) => {
+            const target = document.getElementById(id); if (!target) return;
+            if (id === 'btnResimulateAI' && (MU.user.role === 'staff' || MU.user.role === 'director')) return;
+            const b = document.createElement('button');
+            b.type = 'button'; b.setAttribute('data-mu-proxy', id); b.textContent = label;
+            if (adminOnly) b.className = 'mu-admin-only';
+            b.onclick = () => { muToggle('muMenu', false); target.click(); };
+            menu.insertBefore(b, logout);
+          });
+        }
+      }
+
+      function muApplySections() {
+        const doc = getActiveDoc();
+        if (MU.secDocId !== (doc && doc.id)) { MU.secDocId = doc && doc.id; MU.secOverride = {}; }
+        document.body.classList.toggle('mu-focus', MU.focus);
+        const plan = muSectionPlan(doc);
+        MU_SECTIONS.forEach(id => {
+          const sec = document.getElementById(id);
+          if (!sec || !sec.classList.contains('mu-collapsible')) return;
+          let open = MU.focus ? plan.indexOf(id) !== -1 : true;
+          if (MU.secOverride[id] !== undefined) open = MU.secOverride[id];
+          sec.classList.toggle('mu-collapsed', !open);
+          const chev = sec.querySelector(':scope > .card-header > .mu-chev');
+          if (chev) chev.textContent = open ? '▾ ย่อ' : '▸ เปิดดู';
+        });
+      }
+
+      function muHideFutureTiers(doc) {
+        const end = doc._end || {}, myTier = MU_TIER_OF_ROLE[MU.user.role];
+        [1, 2, 3].forEach(n => {
+          const box = document.getElementById('tier' + n + 'ConfigBox');
+          if (!box) return;
+          const hide = !doc._sample && n !== myTier && !end[n] && box.classList.contains('mu-locked') && !(n === 1 && doc._srv && doc._srv.originRole === 'clerk' && myTier > 1);
+          box.classList.toggle('mu-tier-hidden', hide);
+        });
       }
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
