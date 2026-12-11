@@ -11036,6 +11036,7 @@
             myTurn: r.stage === s.originRole, stageLabel: '' });
           if (r.regNo) { const rf = ensureRoutingFlow(doc); rf.archiveRegNo = r.regNo; }
           delete doc._intakeUi;
+          if (MU.reg) MU.reg.data = null;
           showToast(st.kind === 'register' ? 'ลงทะเบียนรับแล้ว เลขรับ ' + r.regNo : st.kind === 'direct' ? 'เสนอหนังสือโดยตรงแล้ว ระบบแจ้งเตือนผู้รับแล้ว' : 'บันทึกการส่งคืนต้นทางแล้ว');
           await muRefreshList();
           muShowPage(muRecommendedPage(getActiveDoc()));
@@ -12531,7 +12532,9 @@
           <div class="mu-reg-bar">
             <label>ปี พ.ศ. <select class="input-field" id="regYear">${years.map(y => `<option ${y === R.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
             ${tab !== 'recv' ? `<button type="button" class="btn btn-primary btn-sm" id="regNew">+ ออกเลข${tab === 'order' ? 'คำสั่ง' : tab === 'circular' ? 'หนังสือเวียน' : 'หนังสือส่ง'}ใหม่</button>` : '<span class="mu-small">หนังสือรับลงทะเบียนอัตโนมัติเมื่อธุรการกด "ลงทะเบียนรับ" ตอนคัดแยกหนังสือ</span>'}
+            ${R.data && R.data.next ? `<span class="mu-pill" id="regNext">เลขถัดไป: ${escapeHtml(muNextLabel(tab, R.data.next[tab]))}</span>` : ''}
             <span style="flex:1"></span>
+            ${MU.user.isAdmin || MU.user.role === 'clerk' ? '<button type="button" class="btn btn-secondary btn-sm" id="regStart">⚙ ตั้งเลขเริ่มต้น</button>' : ''}
             <button type="button" class="btn btn-secondary btn-sm" id="regPrint">🖨 พิมพ์ทะเบียน</button>
             <button type="button" class="btn btn-secondary btn-sm" id="regCsv">⬇ ส่งออก Excel (CSV)</button>
           </div>
@@ -12542,6 +12545,7 @@
         body.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { R.tab = b.dataset.rtab; muRenderRegisters(); });
         body.querySelector('#regYear').onchange = e => { R.year = Number(e.target.value); muRenderRegisters(); };
         body.querySelector('#regPrint').onclick = () => muPrintRegister(tab);
+        const sb = body.querySelector('#regStart'); if (sb) sb.onclick = () => muOpenStartNumbers();
         body.querySelector('#regCsv').onclick = () => muCsvRegister(tab);
         body.querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => muSelectDoc(tr.dataset.open, true));
         body.querySelectorAll('[data-rcopy]').forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.rcopy); } catch (e) {} showToast('คัดลอก ' + b.dataset.rcopy); });
@@ -12555,6 +12559,35 @@
             await muApi('cancelOutgoing', { id: row.id, reason: m.querySelector('#cxReason').value });
             m.remove(); await muLoadOutgoing(true); muRenderRegisters(); showToast('ยกเลิกเลขแล้ว');
           });
+        });
+      }
+
+      function muNextLabel(kind, n) {
+        if (!n) return '-';
+        const y = MU.reg.year, code = (MU.reg.data && MU.reg.data.docCode) || '';
+        if (kind === 'recv') return n + '/' + y;
+        if (kind === 'order') return n + '/' + y;
+        if (kind === 'circular') return (code ? code + '/' : '') + 'ว ' + n;
+        return (code ? code + '/' : '') + n;
+      }
+
+      // เริ่มใช้ระบบระหว่างปีปฏิทิน: กรอกเลขล่าสุดที่ใช้ไปแล้วในสมุดทะเบียนเดิม ระบบออกเลขถัดจากนั้น
+      function muOpenStartNumbers() {
+        const R = MU.reg, st = (R.data && R.data.start) || {}, nx = (R.data && R.data.next) || {};
+        const rows = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง'], ['circular', 'ทะเบียนหนังสือเวียน (ว)'], ['order', 'ทะเบียนคำสั่ง']];
+        const m = muModal('ตั้งเลขเริ่มต้น ปี พ.ศ. ' + R.year, `
+          <p class="mu-small">เลขทุกทะเบียนเริ่มใหม่ที่ 1 ทุกปีปฏิทิน (1 มกราคม) · ถ้าเริ่มใช้ระบบระหว่างปี ให้กรอก<strong>เลขล่าสุดที่ใช้ไปแล้ว</strong>ในสมุดทะเบียนเดิมของปีนี้ ระบบจะออกเลขถัดไปต่อจากนั้น เช่น ใช้ถึงเลข 125 แล้ว ใส่ 125 → เลขถัดไปคือ 126 · เว้นว่างหรือ 0 = เริ่มที่ 1</p>
+          <table class="mu-reg-table"><thead><tr><th>ทะเบียน</th><th>เลขล่าสุดที่ใช้ไปแล้ว</th><th>เลขถัดไปตอนนี้</th></tr></thead><tbody>
+          ${rows.map(([k, t]) => `<tr><td>${t}</td><td><input class="input-field" type="number" min="0" step="1" data-start="${k}" value="${st[k] ? st[k] : ''}" placeholder="0" style="width:120px"></td><td>${escapeHtml(muNextLabel(k, nx[k]))}</td></tr>`).join('')}
+          </tbody></table>
+          <p class="mu-small">ถ้าระบบออกเลขไปแล้วเกินเลขที่กรอก ระบบจะออกเลขต่อจากเลขที่ออกไปแล้ว ไม่ซ้ำกัน</p>
+          <button type="button" class="btn btn-primary btn-sm" id="snSave">บันทึก</button>`);
+        m.querySelector('#snSave').onclick = e => muBusy(e.target, async () => {
+          const values = {};
+          m.querySelectorAll('[data-start]').forEach(i => { values[i.dataset.start] = i.value === '' ? 0 : Number(i.value); });
+          const r = await muApi('setStartNumbers', { year: R.year, values });
+          m.remove(); await muLoadOutgoing(true); muRenderRegisters();
+          showToast('บันทึกแล้ว — เลขรับถัดไป ' + r.next.recv + '/' + r.year + ' · หนังสือส่งถัดไป ' + r.next.send);
         });
       }
 

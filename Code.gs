@@ -92,7 +92,7 @@ var WRITE_ACTIONS = {
   setupAdmin: 1, createDoc: 1, updateDoc: 1, endorse: 1, saveLayout: 1, distribute: 1, acknowledge: 1,
   fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, uploadAttachment: 1, deleteAttachment: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
   newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1,
-  classifyDoc: 1, setActingDirector: 1, issueNumber: 1, updateOutgoing: 1, cancelOutgoing: 1
+  classifyDoc: 1, setActingDirector: 1, issueNumber: 1, updateOutgoing: 1, cancelOutgoing: 1, setStartNumbers: 1
 };
 
 function route_(body) {
@@ -1070,6 +1070,42 @@ function outRows_() {
   });
 }
 
+/** เลขล่าสุดที่ใช้ไปแล้วก่อนเริ่มใช้ระบบ (กรณีเริ่มใช้ระหว่างปีปฏิทิน) — ระบบออกเลขถัดจากเลขนี้ */
+function startNo_(kind, year) {
+  return Math.max(0, Math.floor(Number(getSettings_()['startNo_' + kind + '_' + year]) || 0));
+}
+function startNos_(year) {
+  var o = {};
+  ['recv', 'send', 'circular', 'order'].forEach(function (k) { o[k] = startNo_(k, year); });
+  return o;
+}
+function nextNos_(year) {
+  var o = startNos_(year);
+  readAll_('Docs').forEach(function (d) {
+    if (isTrue_(d.deleted)) return;
+    var m = String(d.regNo).match(/^(\d+)\/(\d{4})$/);
+    if (m && Number(m[2]) === year) o.recv = Math.max(o.recv, Number(m[1]));
+  });
+  outRows_().forEach(function (r) { if (r.year === year && o[r.kind] !== undefined) o[r.kind] = Math.max(o[r.kind], r.seq); });
+  Object.keys(o).forEach(function (k) { o[k] = o[k] + 1; });
+  return o;
+}
+
+API.setStartNumbers = function (b, user) {
+  if (!isTrue_(user.isAdmin) && user.role !== 'clerk') throw new Error('ตั้งเลขเริ่มต้นได้เฉพาะธุรการหรือผู้ดูแลระบบ');
+  var year = Number(b.year) || (new Date().getFullYear() + 543);
+  var v = b.values || {};
+  var changed = [];
+  ['recv', 'send', 'circular', 'order'].forEach(function (k) {
+    if (v[k] === undefined || v[k] === null || v[k] === '') return;
+    var n = Number(v[k]);
+    if (!isFinite(n) || n < 0 || Math.floor(n) !== n) throw new Error('เลขเริ่มต้นต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+    if (n !== startNo_(k, year)) { setSetting_('startNo_' + k + '_' + year, String(n)); changed.push(k + '=' + n); }
+  });
+  if (changed.length) log_(user, 'start-numbers', '', year + ' ' + changed.join(', '));
+  return { year: year, start: startNos_(year), next: nextNos_(year) };
+};
+
 function formatOutNumber_(kind, seq, year) {
   var code = String(getSettings_().docCode || '').trim();
   if (kind === 'order') return seq + '/' + year;
@@ -1086,6 +1122,7 @@ API.listOutgoing = function (b, user) {
   outRows_().forEach(function (r) { years[r.year] = 1; });
   years[new Date().getFullYear() + 543] = 1;
   return { year: year, rows: rows, years: Object.keys(years).map(Number).sort(function (a, c) { return c - a; }),
+    start: startNos_(year), next: nextNos_(year),
     docCode: getSettings_().docCode || '', orderIssuer: getSettings_().orderIssuer || getSettings_().schoolName || '' };
 };
 
@@ -1099,6 +1136,7 @@ API.issueNumber = function (b, user) {
   var year = new Date().getFullYear() + 543;
   var max = 0;
   outRows_().forEach(function (r) { if (r.kind === kind && r.year === year) max = Math.max(max, r.seq); });
+  max = Math.max(max, startNo_(kind, year));
   var seq = max + 1;
   var now = nowIso_();
   var row = {
@@ -1238,6 +1276,7 @@ function nextRegNo_() {
     var m = String(d.regNo).match(/^(\d+)\/(\d{4})$/);
     if (m && Number(m[2]) === year) max = Math.max(max, Number(m[1]));
   });
+  max = Math.max(max, startNo_('recv', year));
   return (max + 1) + '/' + year;
 }
 
