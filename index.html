@@ -12634,7 +12634,9 @@
             <span style="flex:1"></span>
             ${MU.user.isAdmin || MU.user.role === 'clerk' ? '<button type="button" class="btn btn-secondary btn-sm" id="regStart">⚙ ตั้งเลขเริ่มต้น</button>' : ''}
             <button type="button" class="btn btn-secondary btn-sm" id="regPrint">🖨 พิมพ์ทะเบียน</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="regCsv">⬇ ส่งออก Excel (CSV)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="regXlsx">⬇ Excel (.xlsx)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="regXlsxAll" title="ทะเบียนรับ ทะเบียนส่ง และทะเบียนคำสั่งในไฟล์เดียว แยกแผ่นงาน">⬇ Excel ทุกทะเบียน</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="regCsv" title="ไฟล์ข้อความคั่นด้วยจุลภาค">CSV</button>
           </div>
           ${needCode ? `<div class="mu-banner warn"><div>ยังไม่ได้ตั้ง<strong>รหัสหนังสือของโรงเรียน</strong> (รหัสตัวพยัญชนะและเลขประจำของส่วนราชการ เช่น "ศธ 04xxx.xxx") — ${MU.user.isAdmin ? 'ตั้งได้ที่เมนูชื่อผู้ใช้ › ตั้งค่าระบบและการแจ้งเตือน' : 'แจ้งผู้ดูแลระบบให้ตั้งค่า'} · ระหว่างนี้เลขที่ออกจะมีเฉพาะลำดับเลข</div></div>` : ''}
           <div id="regForm"></div>
@@ -12647,6 +12649,8 @@
         body.querySelector('#regPrint').onclick = () => muPrintRegister(tab);
         const sb = body.querySelector('#regStart'); if (sb) sb.onclick = () => muOpenStartNumbers();
         body.querySelector('#regCsv').onclick = () => muCsvRegister(tab);
+        body.querySelector('#regXlsx').onclick = e => muBusy(e.target, () => muXlsxRegisters([tab]));
+        body.querySelector('#regXlsxAll').onclick = e => muBusy(e.target, () => muXlsxRegisters(['recv', 'send', 'order']));
         body.querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; muSelectDoc(tr.dataset.open, true); });
         body.querySelectorAll('[data-vedit]').forEach(b => b.onclick = () => muRecvEdit(documents.find(d => d.id === b.dataset.vedit)));
         body.querySelectorAll('[data-vdel]').forEach(b => b.onclick = () => muRecvDelete(documents.find(d => d.id === b.dataset.vdel)));
@@ -12799,6 +12803,84 @@
           </tbody></table><script>setTimeout(function(){window.print()},600)<\/script></body></html>`);
         w.document.close();
       }
+      // ---------- ส่งออกทะเบียนเป็น Excel (.xlsx) จัดรูปแบบพร้อมพิมพ์ ----------
+      function muLoadScript(src, globalName) {
+        if (window[globalName]) return Promise.resolve(window[globalName]);
+        return new Promise((ok, fail) => {
+          const sc = document.createElement('script'); sc.src = src; sc.async = true;
+          sc.onload = () => window[globalName] ? ok(window[globalName]) : fail(new Error('โหลดไลบรารีไม่สำเร็จ'));
+          sc.onerror = () => fail(new Error('โหลดไลบรารีสร้างไฟล์ Excel ไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ต หรือใช้ปุ่ม CSV แทน'));
+          document.head.appendChild(sc);
+        });
+      }
+      const MU_REG_COLW = {
+        recv: [12, 22, 16, 26, 20, 46, 24, 26],
+        send: [11, 22, 16, 22, 30, 46, 22, 24],
+        order: [8, 14, 16, 56, 26, 28]
+      };
+      async function muXlsxRegisters(tabs) {
+        const ExcelJS = await muLoadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'ExcelJS');
+        if (!MU.reg.data || MU.reg.data.year !== MU.reg.year) await muLoadOutgoing(true);
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'ระบบสารบรรณอัจฉริยะ'; wb.created = new Date();
+        const FONT = 'TH Sarabun New';
+        const school = (MU.settings && MU.settings.schoolName) || '';
+        const thin = { style: 'thin', color: { argb: 'FF000000' } };
+        const border = { top: thin, left: thin, bottom: thin, right: thin };
+        const sheetName = { recv: 'ทะเบียนหนังสือรับ', send: 'ทะเบียนหนังสือส่ง', order: 'ทะเบียนคำสั่ง' };
+        tabs.forEach(tab => {
+          const head = muRegHead(tab), rows = muRegRows(tab), n = head.length;
+          const ws = wb.addWorksheet(sheetName[tab], {
+            pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+              margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.25, footer: 0.25 }, printTitlesRow: '4:4', horizontalCentered: true },
+            headerFooter: { oddFooter: '&L' + sheetName[tab] + ' พ.ศ. ' + MU.reg.year + '&Rหน้า &P จาก &N' },
+            views: [{ state: 'frozen', ySplit: 4 }]
+          });
+          ws.columns = (MU_REG_COLW[tab] || []).map(w => ({ width: w }));
+          const title = (tab === 'send' ? 'ทะเบียนหนังสือส่ง (รวมหนังสือเวียน)' : sheetName[tab]);
+          ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); ws.mergeCells(3, 1, 3, n);
+          ws.getCell(1, 1).value = title;
+          ws.getCell(2, 1).value = [school, 'ประจำปี พ.ศ. ' + MU.reg.year].filter(Boolean).join('  ');
+          ws.getCell(3, 1).value = 'พิมพ์เมื่อ ' + todayThai() + ' · จำนวน ' + rows.length + ' รายการ' + (rows.some(r => r.cancelled) ? ' (รวมเลขที่ยกเลิก ' + rows.filter(r => r.cancelled).length + ' รายการ)' : '');
+          [[1, 20, true], [2, 16, false], [3, 13, false]].forEach(([r, sz, b]) => {
+            const c = ws.getCell(r, 1); c.font = { name: FONT, size: sz, bold: b }; c.alignment = { horizontal: 'center', vertical: 'middle' };
+          });
+          ws.getRow(1).height = 30;
+          const hr = ws.getRow(4);
+          head.forEach((h, i) => {
+            const c = hr.getCell(i + 1); c.value = h;
+            c.font = { name: FONT, size: 15, bold: true };
+            c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7ECF3' } };
+            c.border = border;
+          });
+          hr.height = 42;
+          const centerCols = tab === 'order' ? [0, 1, 2] : [0, 1, 2];
+          rows.forEach((r, ri) => {
+            const row = ws.getRow(5 + ri);
+            r.cells.forEach((v, i) => {
+              const c = row.getCell(i + 1);
+              const num = Number(v);
+              c.value = (i === 0 && v !== '' && !isNaN(num) && tab !== 'recv') ? num : (v == null ? '' : String(v));
+              c.font = { name: FONT, size: 14, strike: Boolean(r.cancelled) && i < r.cells.length - 1, color: r.cancelled ? { argb: 'FF808080' } : undefined };
+              c.alignment = { vertical: 'top', wrapText: true, horizontal: centerCols.indexOf(i) !== -1 ? 'center' : 'left' };
+              c.border = border;
+            });
+          });
+          if (!rows.length) {
+            ws.mergeCells(5, 1, 5, n);
+            const c = ws.getCell(5, 1); c.value = 'ไม่มีรายการ'; c.font = { name: FONT, size: 14 }; c.alignment = { horizontal: 'center' }; c.border = border;
+          }
+        });
+        const buf = await wb.xlsx.writeBuffer();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = (tabs.length > 1 ? 'ทะเบียนหนังสือ' : sheetName[tabs[0]]) + '_พ.ศ.' + MU.reg.year + (school ? '_' + school : '') + '.xlsx';
+        a.download = a.download.replace(/[\\/:*?"<>|]/g, '-');
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        showToast('ส่งออก Excel แล้ว: ' + a.download);
+      }
+
       function muCsvRegister(tab) {
         const head = muRegHead(tab), rows = muRegRows(tab);
         const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
