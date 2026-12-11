@@ -10953,7 +10953,9 @@
         [1, 2, 3].forEach(n => {
           const box = document.getElementById('tier' + n + 'ConfigBox');
           if (!box) return;
-          const editable = doc._sample || (s && !doc._lite && myTier === n && muOwnsStage(doc));
+          // ธุรการร่างคำเกษียนระดับ 1 ได้ตั้งแต่ตอนรอคัดแยก (ปุ่มเสนอใช้ได้หลังยืนยันการคัดแยก)
+          const intakeDraft = n === 1 && s && !doc._lite && myTier === 1 && s.stage === 'intake' && s.holderRole === me.role;
+          const editable = doc._sample || (s && !doc._lite && myTier === n && muOwnsStage(doc)) || intakeDraft;
           box.classList.toggle('mu-locked', !editable);
           box.querySelectorAll('input, textarea, select, button').forEach(el => {
             if (el.id === 'chkHasDeputyInline') { el.disabled = !me.isAdmin; return; }
@@ -10965,6 +10967,9 @@
             if (!note) { note = document.createElement('div'); note.className = 'mu-tier-note'; box.insertBefore(note, box.firstChild); }
             const e = (doc._end || {})[n];
             note.textContent = e ? `เกษียนแล้วโดย ${e.name} (${e.date || ''}) — แก้ไขได้เฉพาะผู้เกษียน` : `ระดับนี้แก้ไขได้เฉพาะ${MU_ROLE_LABEL[['', 'clerk', 'deputy', 'director'][n]]}${n === 3 ? ' (หรือรองผู้อำนวยการที่รักษาการในตำแหน่งผู้อำนวยการ)' : ''}เมื่อหนังสือถึงขั้นตอนของตน`;
+          } else if (intakeDraft) {
+            if (!note) { note = document.createElement('div'); note.className = 'mu-tier-note'; box.insertBefore(note, box.firstChild); }
+            note.textContent = 'ร่างและแก้ไขคำเกษียนได้เลย — ระบบบันทึกให้อัตโนมัติ · เสนอต่อได้หลังกด "ยืนยัน" การคัดแยกที่แถบด้านบน';
           } else if (note) note.remove();
         });
       }
