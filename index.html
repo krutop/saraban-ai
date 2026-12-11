@@ -3555,7 +3555,7 @@
           sender: 'สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระแก้ว เขต 2',
           senderUnit: 'กลุ่มบริหารงานการเงินและสินทรัพย์ โทร 0 3723 2263 ต่อ 603',
           signer: 'นายสมคิด แตงพรม (ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระแก้ว เขต 2)',
-          ownerDept: 'กลุ่มบริหารงบประมาณ (งานพัสดุและสินทรัพย์)',
+          ownerDept: 'งานบริหารงบประมาณ',
           mainDueDate: '11 พฤศจิกายน 2569',
           summaryActions: [
             'แต่งตั้งผู้รับผิดชอบในการตรวจสอบพัสดุ (ซึ่งไม่ใช่เป็นเจ้าหน้าที่) ภายในเดือนสุดท้ายก่อนสิ้นปีงบประมาณ ตามระเบียบกระทรวงการคลังฯ พ.ศ. 2560 ข้อ 213',
@@ -3592,7 +3592,7 @@
           roles: [
             {
               id: 'role-procurement',
-              department: 'กลุ่มบริหารงบประมาณ — งานพัสดุและสินทรัพย์',
+              department: 'งานบริหารงบประมาณ',
               tag: 'เจ้าภาพหลัก',
               primary: true,
               duty: 'จัดทำร่างคำสั่งแต่งตั้งผู้ตรวจสอบพัสดุ เตรียมบัญชี/ทะเบียนรับ-จ่ายพัสดุให้ตรวจสอบ และรวบรวมสำเนารายงานเพื่อจัดส่ง',
@@ -3848,6 +3848,8 @@
       }
 
       function normalizeDoc(d) {
+        d.ownerDept = normalizeSchoolDept(d.ownerDept);
+        if (Array.isArray(d.roles)) d.roles.forEach(r => { if (r) r.department = normalizeSchoolDept(r.department); });
         d.assignedStaff = Array.isArray(d.assignedStaff) ? d.assignedStaff : [];
         d.isStamped = Boolean(d.isStamped);
         d.stampedDataUrl = d.stampedDataUrl || '';
@@ -6869,27 +6871,41 @@
         }
       }
 
+      // โครงสร้างงาน 4 ฝ่ายของโรงเรียน (ตามที่โรงเรียนกำหนด)
+      // (ประกาศแบบ function เพื่อให้ใช้ได้ตั้งแต่ตอนโหลดหนังสือที่บันทึกไว้)
+      function schoolDepts() { return ['งานบริหารวิชาการ', 'งานบริหารงบประมาณ', 'งานบริหารทั่วไป', 'งานบริหารงานบุคคล']; }
+      // แปลงชื่อฝ่ายแบบเดิม ("กลุ่มบริหาร...") ในหนังสือที่บันทึกไว้แล้ว ให้เป็นชื่อฝ่ายของโรงเรียน
+      function normalizeSchoolDept(v) {
+        const t = String(v || '').trim();
+        if (!t || schoolDepts().indexOf(t) !== -1 || !/^กลุ่มบริหาร/.test(t)) return v;
+        if (/วิชาการ/.test(t)) return 'งานบริหารวิชาการ';
+        if (/บุคคล/.test(t)) return 'งานบริหารงานบุคคล';
+        if (/งบประมาณ|การเงิน|พัสดุ/.test(t)) return 'งานบริหารงบประมาณ';
+        if (/ทั่วไป|ธุรการ|สารบรรณ/.test(t)) return 'งานบริหารทั่วไป';
+        return v;
+      }
+
       function classifySchoolDepartment(text) {
         const rules = [
           {
-            dept: 'กลุ่มบริหารงบประมาณ (งานพัสดุและสินทรัพย์)',
+            dept: 'งานบริหารงบประมาณ',
             rx: /พัสดุ|ครุภัณฑ์|จัดซื้อจัดจ้าง|งบประมาณ|การเงิน|บัญชี|เบิกจ่าย|สินทรัพย์|ตรวจเงินแผ่นดิน|เงินอุดหนุน|ภาษี/g
           },
           {
-            dept: 'กลุ่มบริหารวิชาการ',
+            dept: 'งานบริหารวิชาการ',
             rx: /หลักสูตร|วัดผล|ประเมินผล|วิชาการ|นิเทศ|วิจัย|สอบ|O-NET|NT|RT|ตารางสอน|แข่งขันทักษะ|สื่อการสอน|ประกันคุณภาพ|ผู้เรียน/gi
           },
           {
-            dept: 'กลุ่มบริหารงานบุคคล',
-            rx: /บุคคล|วิทยฐานะ|เลื่อนเงินเดือน|บรรจุ|แต่งตั้งข้าราชการ|เครื่องราช|วินัย|การลา|ประเมินผลการปฏิบัติงาน|DPA|อบรมพัฒนาครู/gi
+            dept: 'งานบริหารงานบุคคล',
+            rx: /บุคคล|วิทยฐานะ|เลื่อนเงินเดือน|บรรจุ|แต่งตั้งข้าราชการ|เครื่องราช|วินัย|การลา|ประเมินผลการปฏิบัติงาน|DPA|อบรมพัฒนาครู|อัตรากำลัง|ทะเบียนประวัติ|ย้าย/gi
           },
           {
-            dept: 'กลุ่มบริหารทั่วไป',
-            rx: /อาคารสถานที่|ปลอดภัย|อาหารกลางวัน|นมโรงเรียน|อนามัย|สิ่งแวดล้อม|ประชาสัมพันธ์|ชุมชน|ยานพาหนะ|สาธารณสุข/g
+            dept: 'งานบริหารทั่วไป',
+            rx: /อาคารสถานที่|ปลอดภัย|อาหารกลางวัน|นมโรงเรียน|อนามัย|สิ่งแวดล้อม|ประชาสัมพันธ์|ชุมชน|ยานพาหนะ|สาธารณสุข|สารบรรณ|สำมะโน|รับนักเรียน|คณะกรรมการสถานศึกษา|สารสนเทศ/g
           }
         ];
 
-        let bestDept = 'กลุ่มบริหารทั่วไป (งานธุรการและสารบรรณ)';
+        let bestDept = 'งานบริหารทั่วไป';
         let bestScore = 0;
         rules.forEach(r => {
           const matches = text.match(r.rx);
@@ -9467,13 +9483,7 @@
         }
       }
 
-      const OWNER_DEPT_CHOICES = [
-        'กลุ่มบริหารวิชาการ',
-        'กลุ่มบริหารงบประมาณ (งานพัสดุและสินทรัพย์)',
-        'กลุ่มบริหารงานบุคคล',
-        'กลุ่มบริหารทั่วไป',
-        'กลุ่มบริหารทั่วไป (งานธุรการและสารบรรณ)'
-      ];
+      const OWNER_DEPT_CHOICES = schoolDepts();
 
       async function analyzeDocWithClaude(text, pageImages, fname) {
         const plain = String(text || '').trim();
@@ -12074,7 +12084,7 @@
       }
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
-      window.SarabanMU = { detectClass: t => muDetectClass(t),
+      window.SarabanMU = { detectClass: t => muDetectClass(t), dept: v => normalizeSchoolDept(v), classifyDept: t => classifySchoolDepartment(t),
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
