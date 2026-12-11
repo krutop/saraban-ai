@@ -6767,6 +6767,8 @@
           const dataUrl = await readFileAsDataURL(file);
           const mime = file.type || (/\.pdf$/i.test(file.name || '') ? 'application/pdf' : 'image/jpeg');
           const r = await muApi('ocrFile', { data: dataUrl, mimeType: mime, fileName: file.name || '', useAi, ownerDepts: OWNER_DEPT_CHOICES });
+          // Google OCR บางครั้งอ่านเลขไทยเป็นเลขเขมรที่หน้าตาคล้ายกัน (៨០ → ๘๐)
+          if (r && r.text) r.text = String(r.text).replace(/[\u17E0-\u17E9]/g, ch => String.fromCharCode(0x0E50 + ch.charCodeAt(0) - 0x17E0));
           if (r && String(r.text || '').replace(/\s+/g, '').length >= 25) { lastServerOcr = r; return r; }
           lastServerOcr = { error: 'ไม่พบข้อความในไฟล์' };
         } catch (err) {
@@ -12225,7 +12227,7 @@
       window.SarabanMU = { detectClass: t => muDetectClass(t), dept: v => normalizeSchoolDept(v), classifyDept: t => classifySchoolDepartment(t),
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
-        get: id => { const d = documents.find(x => x.id === id); return d ? { docNo: d.docNo, subject: d.subject, sender: d.sender, ownerDept: d.ownerDept, ocrEngine: d.ocrEngine || '', summaryActions: (d.summaryActions || []).slice() } : null; },
+        get: id => { const d = documents.find(x => x.id === id); return d ? { docNo: d.docNo, subject: d.subject, sender: d.sender, ownerDept: d.ownerDept, ocrEngine: d.ocrEngine || '', rawText: String(d.rawText || ''), summaryActions: (d.summaryActions || []).slice() } : null; },
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
         stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y, hidden: Object.keys(x.hidden || {}), rect: ksRect(x) })); }); return o; },
         pdfStampCheck: async () => {
