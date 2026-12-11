@@ -2248,6 +2248,7 @@
     .mu-reg-table td.act { white-space: nowrap; }
     .mu-reg-form { border: 1.5px solid #bae6fd; background: #f0f9ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
     .mu-reg-form .mu-f { display: block; font-size: 12.5px; font-weight: 600; } .mu-reg-form .input-field { margin-top: 3px; width: 100%; }
+    .btn.mu-danger { color: #b91c1c; border-color: #fca5a5; }
     .mu-lt-issue { display: flex; gap: 6px; margin-top: 6px; } .mu-lt-issue select { width: auto; flex: 1; }
     .mu-pt-sel { font: inherit; font-size: 12.5px; padding: 1px 4px; border-radius: 6px; border: 1px solid #94a3b8; }
     .mu-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin: 2px 4px 0 0; border: 1.5px solid; vertical-align: middle; }
@@ -12479,7 +12480,8 @@
       }
 
       // ======================= ทะเบียนรับ / ส่ง / เวียน / คำสั่ง =======================
-      const MU_REG_TABS = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง'], ['circular', 'ทะเบียนหนังสือเวียน (ว)'], ['order', 'ทะเบียนคำสั่ง']];
+      const MU_REG_TABS = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง (รวมหนังสือเวียน ว)'], ['order', 'ทะเบียนคำสั่ง']];
+      function muCanEditRecv() { return MU.user && (MU.user.isAdmin || MU.user.role === 'clerk'); }
       function muThisYear() { return new Date().getFullYear() + 543; }
       function muCanRegister() { return MU.user && (MU.user.isAdmin || ['clerk', 'deputy', 'director'].indexOf(MU.user.role) !== -1); }
 
@@ -12501,11 +12503,12 @@
             .sort((a, b) => Number(String(a._srv.regNo).split('/')[0]) - Number(String(b._srv.regNo).split('/')[0]))
             .map(d => { const s = d._srv; return { id: d.id, cells: [s.regNo, s.docNo || d.docNo || '-', s.docDate || d.docDate || '-', s.fromAgency || '-', s.toWhom || 'ผู้อำนวยการโรงเรียน', (s.secrecy ? '🔒 ' : '') + (s.subject || d.subject || ''), s.stageLabel || '', [s.urgency, s.secrecy ? 'ชั้นความลับ ' + s.secrecy : '', s.presentType, muTime(s.receivedAt)].filter(Boolean).join(' · ')] }; });
         }
-        const rows = ((R.data && R.data.rows) || []).filter(r => r.kind === tab);
+        if (tab === 'circular') tab = 'send';
+        const rows = ((R.data && R.data.rows) || []).filter(r => tab === 'send' ? (r.kind === 'send' || r.kind === 'circular') : r.kind === tab);
         const from = (R.data && R.data.orderIssuer) || school;
         return rows.map(r => ({ id: r.id, row: r, cancelled: r.cancelled, cells: tab === 'order'
           ? [r.seq, r.number, r.date, r.subject, r.owner, [r.note, r.cancelled ? 'ยกเลิก: ' + r.cancelReason : ''].filter(Boolean).join(' · ')]
-          : [r.seq, r.number, r.date, from, r.toWhom || '-', r.subject, r.owner, [r.note, r.cancelled ? 'ยกเลิก: ' + r.cancelReason : ''].filter(Boolean).join(' · ')] }));
+          : [r.seq, r.number, r.date, from, r.toWhom || '-', r.subject, r.owner, [r.kind === 'circular' ? 'หนังสือเวียน' : '', r.note, r.cancelled ? 'ยกเลิก: ' + r.cancelReason : ''].filter(Boolean).join(' · ')] }));
       }
       function muRegHead(tab) {
         if (tab === 'recv') return ['เลขทะเบียนรับ', 'ที่', 'ลงวันที่', 'จาก', 'ถึง', 'เรื่อง', 'การปฏิบัติ', 'หมายเหตุ'];
@@ -12524,15 +12527,17 @@
           if (MU.page !== 'sec-registers') return;
         }
         const years = Array.from(new Set(((R.data && R.data.years) || []).concat([muThisYear()]).concat(documents.filter(d => d._srv && d._srv.regNo).map(d => Number(String(d._srv.regNo).split('/')[1])).filter(Boolean)))).sort((a, b) => b - a);
+        if (R.tab === 'circular') R.tab = 'send';
         const tab = R.tab, rows = muRegRows(tab), head = muRegHead(tab);
+        const recvEdit = tab === 'recv' && muCanEditRecv();
         const needCode = (tab === 'send' || tab === 'circular') && !(R.data && R.data.docCode);
         const recvDocs = documents.filter(d => d._srv && d._srv.regNo);
         body.innerHTML = `
           <div class="mu-reg-tabs">${MU_REG_TABS.map(([k, t]) => `<button type="button" class="mu-reg-tab ${k === tab ? 'on' : ''}" data-rtab="${k}">${t}</button>`).join('')}</div>
           <div class="mu-reg-bar">
             <label>ปี พ.ศ. <select class="input-field" id="regYear">${years.map(y => `<option ${y === R.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-            ${tab !== 'recv' ? `<button type="button" class="btn btn-primary btn-sm" id="regNew">+ ออกเลข${tab === 'order' ? 'คำสั่ง' : tab === 'circular' ? 'หนังสือเวียน' : 'หนังสือส่ง'}ใหม่</button>` : '<span class="mu-small">หนังสือรับลงทะเบียนอัตโนมัติเมื่อธุรการกด "ลงทะเบียนรับ" ตอนคัดแยกหนังสือ</span>'}
-            ${R.data && R.data.next ? `<span class="mu-pill" id="regNext">เลขถัดไป: ${escapeHtml(muNextLabel(tab, R.data.next[tab]))}</span>` : ''}
+            ${tab !== 'recv' ? `<button type="button" class="btn btn-primary btn-sm" id="regNew">+ ออกเลข${tab === 'order' ? 'คำสั่ง' : 'หนังสือส่ง / หนังสือเวียน'}ใหม่</button>` : '<span class="mu-small">หนังสือรับลงทะเบียนอัตโนมัติเมื่อธุรการกด "ลงทะเบียนรับ" ตอนคัดแยกหนังสือ</span>'}
+            ${R.data && R.data.next ? `<span class="mu-pill" id="regNext">เลขถัดไป: ${escapeHtml(muNextLabel(tab, R.data.next[tab]))}${tab === 'send' ? ' (ถ้าเป็นหนังสือเวียน: ' + escapeHtml(muNextLabel('circular', R.data.next.send)) + ')' : ''}</span>` : ''}
             <span style="flex:1"></span>
             ${MU.user.isAdmin || MU.user.role === 'clerk' ? '<button type="button" class="btn btn-secondary btn-sm" id="regStart">⚙ ตั้งเลขเริ่มต้น</button>' : ''}
             <button type="button" class="btn btn-secondary btn-sm" id="regPrint">🖨 พิมพ์ทะเบียน</button>
@@ -12540,14 +12545,26 @@
           </div>
           ${needCode ? `<div class="mu-banner warn"><div>ยังไม่ได้ตั้ง<strong>รหัสหนังสือของโรงเรียน</strong> (รหัสตัวพยัญชนะและเลขประจำของส่วนราชการ เช่น "ศธ 04xxx.xxx") — ${MU.user.isAdmin ? 'ตั้งได้ที่เมนูชื่อผู้ใช้ › ตั้งค่าระบบและการแจ้งเตือน' : 'แจ้งผู้ดูแลระบบให้ตั้งค่า'} · ระหว่างนี้เลขที่ออกจะมีเฉพาะลำดับเลข</div></div>` : ''}
           <div id="regForm"></div>
-          <div class="mu-reg-wrap"><table class="mu-reg-table"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}${tab !== 'recv' ? '<th></th>' : ''}</tr></thead>
-          <tbody>${rows.length ? rows.map(r => `<tr class="${r.cancelled ? 'cancelled' : ''}" ${tab === 'recv' ? `data-open="${escapeHtml(r.id)}"` : ''}>${r.cells.map(c => `<td>${escapeHtml(String(c == null ? '' : c))}</td>`).join('')}${tab !== 'recv' ? `<td class="act">${r.cancelled ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-redit="${r.id}">แก้ไข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcancel="${r.id}">ยกเลิกเลข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcopy="${escapeHtml(r.row.number)}">คัดลอกเลข</button>`}</td>` : ''}</tr>`).join('') : `<tr><td colspan="${head.length + 1}" class="mu-small" style="text-align:center;padding:18px">ยังไม่มีรายการในปี ${R.year}</td></tr>`}</tbody></table></div>`;
+          <div class="mu-reg-wrap"><table class="mu-reg-table"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}${tab !== 'recv' || recvEdit ? '<th></th>' : ''}</tr></thead>
+          <tbody>${rows.length ? rows.map(r => `<tr class="${r.cancelled ? 'cancelled' : ''}" ${tab === 'recv' ? `data-open="${escapeHtml(r.id)}"` : ''}>${r.cells.map(c => `<td>${escapeHtml(String(c == null ? '' : c))}</td>`).join('')}${
+            tab === 'recv' ? (recvEdit ? `<td class="act"><button type="button" class="btn btn-secondary btn-sm" data-vedit="${escapeHtml(r.id)}">แก้ไข</button> <button type="button" class="btn btn-secondary btn-sm mu-danger" data-vdel="${escapeHtml(r.id)}">ลบ</button></td>` : '')
+            : `<td class="act">${r.cancelled ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-redit="${r.id}">แก้ไข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcancel="${r.id}">ยกเลิกเลข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcopy="${escapeHtml(r.row.number)}">คัดลอกเลข</button> `}<button type="button" class="btn btn-secondary btn-sm mu-danger" data-rdel="${r.id}">ลบ</button></td>`}</tr>`).join('') : `<tr><td colspan="${head.length + 1}" class="mu-small" style="text-align:center;padding:18px">ยังไม่มีรายการในปี ${R.year}</td></tr>`}</tbody></table></div>`;
         body.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { R.tab = b.dataset.rtab; muRenderRegisters(); });
         body.querySelector('#regYear').onchange = e => { R.year = Number(e.target.value); muRenderRegisters(); };
         body.querySelector('#regPrint').onclick = () => muPrintRegister(tab);
         const sb = body.querySelector('#regStart'); if (sb) sb.onclick = () => muOpenStartNumbers();
         body.querySelector('#regCsv').onclick = () => muCsvRegister(tab);
-        body.querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => muSelectDoc(tr.dataset.open, true));
+        body.querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; muSelectDoc(tr.dataset.open, true); });
+        body.querySelectorAll('[data-vedit]').forEach(b => b.onclick = () => muRecvEdit(documents.find(d => d.id === b.dataset.vedit)));
+        body.querySelectorAll('[data-vdel]').forEach(b => b.onclick = () => muRecvDelete(documents.find(d => d.id === b.dataset.vdel)));
+        body.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => {
+          const row = R.data.rows.find(x => x.id === b.dataset.rdel);
+          const m = muModal('ลบรายการ ' + row.number, `<p class="mu-small">ลบรายการออกจากทะเบียน (เช่น ลงผิด/ลงซ้ำ) ถ้าลบรายการที่เป็นเลขสุดท้าย เลขนั้นจะนำมาใช้ใหม่ได้ · ถ้าเลขนี้ใช้กับหนังสือจริงไปแล้วแต่ไม่ได้ส่ง ให้ใช้ "ยกเลิกเลข" แทน เพื่อเก็บหลักฐานไว้ในทะเบียน</p><label class="mu-f">เหตุผลที่ลบ<input class="input-field" id="dxReason" placeholder="เช่น ลงทะเบียนผิด / ลงซ้ำ"></label><button type="button" class="btn btn-primary btn-sm" id="dxGo">ยืนยันลบ</button>`);
+          m.querySelector('#dxGo').onclick = e => muBusy(e.target, async () => {
+            await muApi('deleteOutgoing', { id: row.id, reason: m.querySelector('#dxReason').value });
+            m.remove(); await muLoadOutgoing(true); muRenderRegisters(); showToast('ลบรายการแล้ว');
+          });
+        });
         body.querySelectorAll('[data-rcopy]').forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.rcopy); } catch (e) {} showToast('คัดลอก ' + b.dataset.rcopy); });
         const nb = body.querySelector('#regNew');
         if (nb) nb.onclick = () => muRegForm(tab, null, recvDocs);
@@ -12559,6 +12576,49 @@
             await muApi('cancelOutgoing', { id: row.id, reason: m.querySelector('#cxReason').value });
             m.remove(); await muLoadOutgoing(true); muRenderRegisters(); showToast('ยกเลิกเลขแล้ว');
           });
+        });
+      }
+
+      function muRecvEdit(doc) {
+        if (!doc || !doc._srv) return;
+        const s = doc._srv, seq = String(s.regNo || '').split('/')[0];
+        const f = (id, label, val) => `<label class="mu-f">${label}<input class="input-field" id="${id}" value="${escapeHtml(val || '')}"></label>`;
+        const m = muModal('แก้ไขทะเบียนหนังสือรับ ' + (s.regNo || ''), `
+          <label class="mu-f">เลขทะเบียนรับ (ลำดับ) — ปี ${escapeHtml(String(s.regNo || '').split('/')[1] || '')}<input class="input-field" id="veSeq" type="number" min="1" step="1" value="${escapeHtml(seq)}"></label>
+          ${f('veDocNo', 'ที่', s.docNo || doc.docNo)}${f('veDate', 'ลงวันที่', s.docDate || doc.docDate)}${f('veFrom', 'จาก', s.fromAgency || doc.sender)}${f('veTo', 'ถึง', s.toWhom || doc.toWhom || '')}${f('veSubj', 'เรื่อง', s.subject || doc.subject)}
+          <button type="button" class="btn btn-primary btn-sm" id="veSave">บันทึก</button>`);
+        const g = id => m.querySelector(id).value;
+        m.querySelector('#veSave').onclick = e => muBusy(e.target, async () => {
+          await muFlush();
+          const fields = { regSeq: Number(g('#veSeq')), docNo: g('#veDocNo'), docDate: g('#veDate'), fromAgency: g('#veFrom'), toWhom: g('#veTo'), subject: g('#veSubj') };
+          const r = await muApi('updateRecv', { id: doc.id, fields });
+          Object.assign(s, r);
+          doc.docNo = r.docNo; doc.docDate = r.docDate; doc.sender = r.fromAgency; doc.toWhom = r.toWhom; doc.subject = r.subject;
+          const rf = ensureRoutingFlow(doc); if (r.regNo) rf.archiveRegNo = r.regNo;
+          doc._rev = Number(r.rev) || doc._rev;
+          if (!doc._lite) doc._syncedSig = muHash(muSerialize(doc));
+          m.remove(); muRenderAllOrig(); showToast('บันทึกการแก้ไขแล้ว');
+        });
+      }
+
+      function muRecvDelete(doc) {
+        if (!doc || !doc._srv) return;
+        const s = doc._srv;
+        const m = muModal('ลบหนังสือออกจากทะเบียนรับ ' + (s.regNo || ''), `
+          <p class="mu-small"><strong>${escapeHtml(s.subject || doc.subject || '')}</strong><br>หนังสือจะถูกลบออกจากระบบทั้งฉบับ (รวมคำเกษียนและสายงาน) และไม่แสดงในทะเบียน · ถ้าลบเลขสุดท้าย เลขนั้นจะนำมาใช้ใหม่ได้ · การลบถูกบันทึกในบันทึกการใช้งานพร้อมเหตุผล</p>
+          <label class="mu-f">เหตุผลที่ลบ<input class="input-field" id="vdReason" placeholder="เช่น ลงทะเบียนซ้ำ / ลงผิดฉบับ"></label>
+          <button type="button" class="btn btn-primary btn-sm mu-danger" id="vdGo">ยืนยันลบหนังสือ</button>`);
+        m.querySelector('#vdGo').onclick = e => muBusy(e.target, async () => {
+          const reason = m.querySelector('#vdReason').value.trim();
+          if (!reason) { showToast('กรุณาระบุเหตุผลที่ลบ'); return; }
+          await muApi('deleteDoc', { id: doc.id, reason });
+          MU.knownIds.delete(doc.id);
+          documents = documents.filter(d => d.id !== doc.id);
+          if (!documents.length) { const sample = JSON.parse(JSON.stringify(initialDocuments[0])); sample._sample = true; documents = [normalizeDoc(sample)]; }
+          if (activeDocId === doc.id) activeDocId = documents[0].id;
+          if (MU.reg) MU.reg.data = null;
+          MU.secDocId = activeDocId;  // อยู่หน้าทะเบียนต่อ ไม่สลับไปหน้าหนังสือ
+          m.remove(); muRenderAllOrig(); showToast('ลบหนังสือออกจากทะเบียนแล้ว');
         });
       }
 
@@ -12574,7 +12634,7 @@
       // เริ่มใช้ระบบระหว่างปีปฏิทิน: กรอกเลขล่าสุดที่ใช้ไปแล้วในสมุดทะเบียนเดิม ระบบออกเลขถัดจากนั้น
       function muOpenStartNumbers() {
         const R = MU.reg, st = (R.data && R.data.start) || {}, nx = (R.data && R.data.next) || {};
-        const rows = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง'], ['circular', 'ทะเบียนหนังสือเวียน (ว)'], ['order', 'ทะเบียนคำสั่ง']];
+        const rows = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง (รวมหนังสือเวียน ว)'], ['order', 'ทะเบียนคำสั่ง']];
         const m = muModal('ตั้งเลขเริ่มต้น ปี พ.ศ. ' + R.year, `
           <p class="mu-small">เลขทุกทะเบียนเริ่มใหม่ที่ 1 ทุกปีปฏิทิน (1 มกราคม) · ถ้าเริ่มใช้ระบบระหว่างปี ให้กรอก<strong>เลขล่าสุดที่ใช้ไปแล้ว</strong>ในสมุดทะเบียนเดิมของปีนี้ ระบบจะออกเลขถัดไปต่อจากนั้น เช่น ใช้ถึงเลข 125 แล้ว ใส่ 125 → เลขถัดไปคือ 126 · เว้นว่างหรือ 0 = เริ่มที่ 1</p>
           <table class="mu-reg-table"><thead><tr><th>ทะเบียน</th><th>เลขล่าสุดที่ใช้ไปแล้ว</th><th>เลขถัดไปตอนนี้</th></tr></thead><tbody>
@@ -12594,10 +12654,13 @@
       function muRegForm(kind, row, recvDocs) {
         const box = document.getElementById('regForm'); if (!box) return;
         const a = getActiveDoc();
-        const def = row || { date: todayThai(), toWhom: '', subject: '', owner: MU.user.name, note: '', refDocId: a && a._srv && a._srv.regNo ? a.id : '' };
+        const def = row || { date: todayThai(), toWhom: '', subject: '', owner: MU.user.name, note: '', refDocId: a && a._srv && a._srv.regNo ? a.id : '', kind };
+        if (kind === 'circular') kind = 'send';
         box.innerHTML = `<div class="mu-reg-form">
-          <strong>${row ? 'แก้ไขรายการ ' + escapeHtml(row.number) : 'ออกเลข' + (kind === 'order' ? 'คำสั่ง' : kind === 'circular' ? 'หนังสือเวียน (ว)' : 'หนังสือส่ง') + 'ใหม่ — ระบบให้เลขถัดไปอัตโนมัติ'}</strong>
+          <strong>${row ? 'แก้ไขรายการ ' + escapeHtml(row.number) : 'ออกเลข' + (kind === 'order' ? 'คำสั่ง' : 'หนังสือส่ง') + 'ใหม่ — ระบบให้เลขถัดไปอัตโนมัติ'}</strong>
+          ${kind === 'send' ? `<label class="mu-chk" style="display:block;margin-top:6px"><input type="checkbox" id="rfCirc"${def.kind === 'circular' ? ' checked' : ''}> เป็น<strong>หนังสือเวียน</strong> (เลขขึ้นต้นด้วย "ว" ใช้ลำดับเดียวกับหนังสือส่ง)</label>` : ''}
           <div class="mu-intake-grid">
+            ${row ? `<label class="mu-f">เลขที่ (ลำดับ)<input class="input-field" id="rfSeq" type="number" min="1" step="1" value="${row.seq}"></label>` : ''}
             <label class="mu-f">ลงวันที่<input class="input-field" id="rfDate" value="${escapeHtml(def.date || '')}"></label>
             ${kind !== 'order' ? `<label class="mu-f">ถึง<input class="input-field" id="rfTo" value="${escapeHtml(def.toWhom || '')}" placeholder="${kind === 'circular' ? 'เช่น ผู้ปกครองนักเรียน / หัวหน้าส่วนราชการที่เกี่ยวข้อง' : 'เช่น ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา...'}"></label>` : ''}
             <label class="mu-f">เรื่อง<input class="input-field" id="rfSubject" value="${escapeHtml(def.subject || '')}"></label>
@@ -12610,10 +12673,14 @@
         box.querySelector('#rfCancel').onclick = () => { box.innerHTML = ''; };
         box.querySelector('#rfSave').onclick = e => muBusy(e.target, async () => {
           const fields = { date: v('#rfDate'), toWhom: v('#rfTo'), subject: v('#rfSubject'), owner: v('#rfOwner'), note: v('#rfNote') };
-          if (row) { await muApi('updateOutgoing', { id: row.id, fields }); showToast('บันทึกแล้ว'); }
-          else {
+          const circ = box.querySelector('#rfCirc');
+          if (row) {
+            if (circ) fields.circular = circ.checked;
+            if (box.querySelector('#rfSeq')) fields.seq = Number(v('#rfSeq'));
+            const r = await muApi('updateOutgoing', { id: row.id, fields }); showToast('บันทึกแล้ว: ' + r.number);
+          } else {
             fields.refDocId = v('#rfRef') || '';
-            const r = await muApi('issueNumber', { kind, fields });
+            const r = await muApi('issueNumber', { kind: circ && circ.checked ? 'circular' : kind, fields });
             showToast('ออกเลขแล้ว: ' + r.number);
           }
           box.innerHTML = '';

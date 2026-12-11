@@ -35,8 +35,10 @@ var URGENCY = ['', 'ด่วน', 'ด่วนมาก', 'ด่วนที�
 var SECRECY = ['', 'ปกปิด', 'ลับ', 'ลับมาก', 'ลับที่สุด'];
 // ประเภทเรื่องเสนอ (แยกแฟ้มเสนอ) — เรื่องด่วนแยกแฟ้มตามชั้นความเร็ว
 var PRESENT_TYPES = ['', 'เพื่อทราบ', 'เพื่อสั่งการ', 'เพื่อพิจารณา'];
-// ทะเบียนหนังสือส่ง / หนังสือเวียน / คำสั่ง — เลขเรียงต่อเนื่องตลอดปีปฏิทิน
-var OUT_KINDS = { send: 'ทะเบียนหนังสือส่ง', circular: 'ทะเบียนหนังสือเวียน', order: 'ทะเบียนคำสั่ง' };
+// ทะเบียนหนังสือส่ง (รวมหนังสือเวียน "ว" ในลำดับเดียวกัน) / ทะเบียนคำสั่ง — เลขเรียงต่อเนื่องตลอดปีปฏิทิน
+var OUT_KINDS = { send: 'ทะเบียนหนังสือส่ง', circular: 'ทะเบียนหนังสือส่ง (หนังสือเวียน)', order: 'ทะเบียนคำสั่ง' };
+/** ชุดเลข: หนังสือส่งและหนังสือเวียนใช้ลำดับเดียวกัน */
+function series_(kind) { return kind === 'order' ? 'order' : 'send'; }
 var INTAKE = { register: 'ลงทะเบียนรับ', direct: 'ไม่ต้องลงทะเบียน — เสนอผู้เกี่ยวข้องโดยตรง', 'return': 'ไม่ถูกต้อง — ส่งคืนต้นทาง' };
 
 var SHEETS = {
@@ -48,7 +50,7 @@ var SHEETS = {
          'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted', 'attachments',
          'secrecy', 'intake', 'intakeNote', 'presentType'],
   Outgoing: ['id', 'kind', 'seq', 'year', 'number', 'date', 'toWhom', 'subject', 'owner', 'note', 'refDocId',
-             'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'cancelled', 'cancelReason'],
+             'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'cancelled', 'cancelReason', 'deleted', 'deleteReason'],
   Notifications: ['id', 'userId', 'docId', 'title', 'message', 'createdAt', 'readAt'],
   Settings: ['key', 'value'],
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
@@ -91,7 +93,7 @@ var PUBLIC_ACTIONS = { setupStatus: 1, setupAdmin: 1, login: 1 };
 var WRITE_ACTIONS = {
   setupAdmin: 1, createDoc: 1, updateDoc: 1, endorse: 1, saveLayout: 1, distribute: 1, acknowledge: 1,
   fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, uploadAttachment: 1, deleteAttachment: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
-  newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1,
+  newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1, deleteOutgoing: 1, updateRecv: 1,
   classifyDoc: 1, setActingDirector: 1, issueNumber: 1, updateOutgoing: 1, cancelOutgoing: 1, setStartNumbers: 1
 };
 
@@ -535,12 +537,15 @@ API.saveDocState = function (b, user) {
 API.deleteDoc = function (b, user) {
   var d = getDoc_(b.id);
   var own = d.createdBy === user.id && (d.stage === d.originRole || d.stage === 'intake') && !d.endorse1 && !d.endorse2 && !d.endorse3;
-  if (!isTrue_(user.isAdmin) && !own) throw new Error('ลบได้เฉพาะผู้ดูแลระบบ หรือผู้ลงรับก่อนเกษียนส่งต่อ');
+  var reason = clean_(b.reason, 500);
+  var clerkDel = user.role === 'clerk' && !!reason;  // ธุรการลบรายการในทะเบียนรับได้ โดยต้องระบุเหตุผล
+  if (!isTrue_(user.isAdmin) && !own && !clerkDel) throw new Error(user.role === 'clerk' ? 'กรุณาระบุเหตุผลที่ลบหนังสือออกจากทะเบียน' : 'ลบได้เฉพาะผู้ดูแลระบบ ธุรการ หรือผู้ลงรับก่อนเกษียนส่งต่อ');
   var row = findRow_('Docs', 'id', d.id);
   row.obj.deleted = true;
+  delete row.obj._row;
   writeRow_('Docs', row.index, row.obj);
   if (d.payloadFileId) { try { DriveApp.getFileById(d.payloadFileId).setTrashed(true); } catch (e) {} }
-  log_(user, 'delete', d.id, d.subject);
+  log_(user, 'delete', d.id, (d.regNo ? d.regNo + ' ' : '') + d.subject + (reason ? ' — ' + reason : ''));
   return true;
 };
 
@@ -1060,10 +1065,10 @@ function canRegister_(user) {
 }
 
 function outRows_() {
-  return readAll_('Outgoing').map(function (r) {
+  return readAll_('Outgoing').filter(function (r) { return !isTrue_(r.deleted); }).map(function (r) {
     var o = {};
     SHEETS.Outgoing.forEach(function (k) { o[k] = r[k]; });
-    o.seq = Number(r.seq) || 0; o.year = Number(r.year) || 0; o.cancelled = isTrue_(r.cancelled);
+    o.seq = Number(r.seq) || 0; o.year = Number(r.year) || 0; o.cancelled = isTrue_(r.cancelled); o.deleted = false;
     if (o.createdAt instanceof Date) o.createdAt = o.createdAt.toISOString();
     if (o.updatedAt instanceof Date) o.updatedAt = o.updatedAt.toISOString();
     return o;
@@ -1076,7 +1081,7 @@ function startNo_(kind, year) {
 }
 function startNos_(year) {
   var o = {};
-  ['recv', 'send', 'circular', 'order'].forEach(function (k) { o[k] = startNo_(k, year); });
+  ['recv', 'send', 'order'].forEach(function (k) { o[k] = startNo_(k, year); });
   return o;
 }
 function nextNos_(year) {
@@ -1086,7 +1091,7 @@ function nextNos_(year) {
     var m = String(d.regNo).match(/^(\d+)\/(\d{4})$/);
     if (m && Number(m[2]) === year) o.recv = Math.max(o.recv, Number(m[1]));
   });
-  outRows_().forEach(function (r) { if (r.year === year && o[r.kind] !== undefined) o[r.kind] = Math.max(o[r.kind], r.seq); });
+  outRows_().forEach(function (r) { if (r.year === year) o[series_(r.kind)] = Math.max(o[series_(r.kind)], r.seq); });
   Object.keys(o).forEach(function (k) { o[k] = o[k] + 1; });
   return o;
 }
@@ -1096,7 +1101,7 @@ API.setStartNumbers = function (b, user) {
   var year = Number(b.year) || (new Date().getFullYear() + 543);
   var v = b.values || {};
   var changed = [];
-  ['recv', 'send', 'circular', 'order'].forEach(function (k) {
+  ['recv', 'send', 'order'].forEach(function (k) {
     if (v[k] === undefined || v[k] === null || v[k] === '') return;
     var n = Number(v[k]);
     if (!isFinite(n) || n < 0 || Math.floor(n) !== n) throw new Error('เลขเริ่มต้นต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
@@ -1116,8 +1121,8 @@ function formatOutNumber_(kind, seq, year) {
 API.listOutgoing = function (b, user) {
   if (!canRegister_(user)) throw new Error('ทะเบียนหนังสือส่งเปิดได้เฉพาะธุรการและผู้บริหาร');
   var year = Number(b.year) || (new Date().getFullYear() + 543);
-  var rows = outRows_().filter(function (r) { return r.year === year && (!b.kind || r.kind === b.kind); });
-  rows.sort(function (a, c) { return a.kind === c.kind ? a.seq - c.seq : String(a.kind).localeCompare(String(c.kind)); });
+  var rows = outRows_().filter(function (r) { return r.year === year && (!b.kind || series_(r.kind) === series_(b.kind)); });
+  rows.sort(function (a, c) { return series_(a.kind) === series_(c.kind) ? a.seq - c.seq : series_(a.kind).localeCompare(series_(c.kind)); });
   var years = {};
   outRows_().forEach(function (r) { years[r.year] = 1; });
   years[new Date().getFullYear() + 543] = 1;
@@ -1135,8 +1140,8 @@ API.issueNumber = function (b, user) {
   if (!String(f.subject || '').trim()) throw new Error('กรุณากรอกเรื่อง');
   var year = new Date().getFullYear() + 543;
   var max = 0;
-  outRows_().forEach(function (r) { if (r.kind === kind && r.year === year) max = Math.max(max, r.seq); });
-  max = Math.max(max, startNo_(kind, year));
+  outRows_().forEach(function (r) { if (series_(r.kind) === series_(kind) && r.year === year) max = Math.max(max, r.seq); });
+  max = Math.max(max, startNo_(series_(kind), year));
   var seq = max + 1;
   var now = nowIso_();
   var row = {
@@ -1173,10 +1178,79 @@ API.updateOutgoing = function (b, user) {
   ['date', 'toWhom', 'subject', 'owner'].forEach(function (k) { if (f[k] !== undefined) x.row[k] = clean_(f[k]); });
   if (f.note !== undefined) x.row.note = clean_(f.note, 1000);
   if (!String(x.row.subject || '').trim()) throw new Error('กรุณากรอกเรื่อง');
+  if (f.circular !== undefined && x.row.kind !== 'order') x.row.kind = f.circular ? 'circular' : 'send';
+  if (f.seq !== undefined && f.seq !== '' && Number(f.seq) !== x.row.seq) {
+    var n = Number(f.seq);
+    if (!isFinite(n) || n < 1 || Math.floor(n) !== n) throw new Error('เลขที่ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
+    var dup = outRows_().some(function (r) { return r.id !== x.row.id && r.year === x.row.year && series_(r.kind) === series_(x.row.kind) && r.seq === n; });
+    if (dup) throw new Error('เลขที่ ' + n + ' มีอยู่แล้วในทะเบียนปีนี้');
+    x.row.seq = n;
+  }
+  x.row.number = formatOutNumber_(x.row.kind, x.row.seq, x.row.year);
   x.row.updatedAt = nowIso_();
   writeRow_('Outgoing', x.index, x.row);
   log_(user, 'update-outgoing', x.row.refDocId, x.row.number);
   return x.row;
+};
+
+/** ลบรายการออกจากทะเบียน (เช่น ลงผิด) — ต่างจาก "ยกเลิกเลข" ที่คงรายการไว้ */
+API.deleteOutgoing = function (b, user) {
+  if (!canRegister_(user)) throw new Error('ไม่มีสิทธิ์');
+  var x = outRowFor_(b.id, user);
+  var reason = clean_(b.reason, 500);
+  if (!reason) throw new Error('กรุณาระบุเหตุผลที่ลบรายการ');
+  var raw = findRow_('Outgoing', 'id', x.row.id).obj;
+  raw.deleted = true; raw.deleteReason = reason; raw.updatedAt = nowIso_();
+  delete raw._row;
+  writeRow_('Outgoing', x.index, raw);
+  log_(user, 'delete-outgoing', x.row.refDocId, x.row.number + ' ' + x.row.subject + ' — ' + reason);
+  return true;
+};
+
+/** แก้ไขรายการในทะเบียนหนังสือรับ (เลขทะเบียนรับ ที่ ลงวันที่ จาก ถึง เรื่อง) — ธุรการหรือผู้ดูแลระบบ */
+API.updateRecv = function (b, user) {
+  if (!isTrue_(user.isAdmin) && user.role !== 'clerk') throw new Error('แก้ไขทะเบียนหนังสือรับได้เฉพาะธุรการหรือผู้ดูแลระบบ');
+  var d = getDoc_(b.id);
+  var f = b.fields || {};
+  var changes = [];
+  var oldReg = d.regNo;
+  if (f.regSeq !== undefined && f.regSeq !== '') {
+    var m = String(d.regNo || '').match(/^(\d+)\/(\d{4})$/);
+    if (!m) throw new Error('หนังสือฉบับนี้ยังไม่มีเลขทะเบียนรับ');
+    var n = Number(f.regSeq);
+    if (!isFinite(n) || n < 1 || Math.floor(n) !== n) throw new Error('เลขทะเบียนรับต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
+    var reg = n + '/' + m[2];
+    if (reg !== d.regNo) {
+      var dup = readAll_('Docs').some(function (r) { return !isTrue_(r.deleted) && r.id !== d.id && String(r.regNo) === reg; });
+      if (dup) throw new Error('เลขทะเบียนรับ ' + reg + ' มีอยู่แล้ว');
+      d.regNo = reg; changes.push('เลขทะเบียนรับ ' + oldReg + ' → ' + reg);
+    }
+  }
+  var map = { docNo: 'docNo', docDate: 'docDate', fromAgency: 'sender', toWhom: 'toWhom', subject: 'subject' };
+  Object.keys(map).forEach(function (k) {
+    if (f[k] === undefined) return;
+    var v = clean_(f[k]);
+    if (k === 'subject' && !v) throw new Error('กรุณากรอกเรื่อง');
+    if (v !== String(d[k] || '')) { d[k] = v; changes.push(k); }
+  });
+  if (!changes.length) return docSummary_(d, user);
+  // ปรับข้อมูลหนังสือฉบับเต็มให้ตรงกัน
+  var patch = function (o) {
+    Object.keys(map).forEach(function (k) { if (f[k] !== undefined) o[map[k]] = d[k]; });
+    if (d.regNo !== oldReg && o.routingFlow) o.routingFlow.archiveRegNo = d.regNo;
+    return o;
+  };
+  if (d.payloadFileId) {
+    try {
+      var txt = DriveApp.getFileById(d.payloadFileId).getBlob().getDataAsString('UTF-8');
+      d.payloadFileId = savePayload_(d.id, JSON.stringify(patch(JSON.parse(txt))), d.payloadFileId);
+    } catch (e) {}
+  }
+  if (d.lite) { try { d.lite = JSON.stringify(patch(JSON.parse(d.lite))); } catch (e) {} }
+  addHistory_(d, user, 'แก้ไขทะเบียนหนังสือรับ: ' + changes.join(', '));
+  saveDoc_(d);
+  log_(user, 'update-recv', d.id, changes.join(', '));
+  return docSummary_(d, user);
 };
 
 API.cancelOutgoing = function (b, user) {
@@ -1273,6 +1347,7 @@ function nextRegNo_() {
   var year = new Date().getFullYear() + 543;
   var max = 0;
   readAll_('Docs').forEach(function (d) {
+    if (isTrue_(d.deleted)) return;
     var m = String(d.regNo).match(/^(\d+)\/(\d{4})$/);
     if (m && Number(m[2]) === year) max = Math.max(max, Number(m[1]));
   });
