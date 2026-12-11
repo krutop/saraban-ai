@@ -3280,6 +3280,8 @@
           </div>
         </div>
 
+        <label class="mu-chk" id="uploadSecretWrap" style="display:none"><input type="checkbox" id="uploadSecret"> หนังสือชั้นความลับ — ไม่ส่งให้ Gemini (อ่านด้วย Google Drive OCR ของโรงเรียนแทน)</label>
+
         <div class="upload-live-box" id="uploadLiveBox" role="status" aria-live="polite">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
             <strong style="font-size: 13.5px; color: var(--brand);" id="uploadLiveStepText">AI กำลังอ่านเอกสารและสกัดข้อมูลอัตโนมัติ...</strong>
@@ -6655,6 +6657,13 @@
 
       function openModal() {
         if (!isAnalyzingUpload) resetUploadModalUI();
+        const secWrap = document.getElementById('uploadSecretWrap');
+        if (secWrap) {
+          let gem = false;
+          try { gem = Boolean(MU.token && MU.settings && MU.settings.ocrGemini); } catch (e) {}
+          secWrap.style.display = gem ? '' : 'none';
+          if (!isAnalyzingUpload) document.getElementById('uploadSecret').checked = false;
+        }
         uploadModal.classList.add('open');
       }
 
@@ -6739,6 +6748,31 @@
           reader.onerror = () => reject(new Error('read_error'));
           reader.readAsText(file, 'UTF-8');
         });
+      }
+
+      // OCR บนเซิร์ฟเวอร์ของโรงเรียน (Apps Script): Gemini ถ้าผู้ดูแลเปิดไว้ → Google Drive OCR
+      // ใช้ก่อน Tesseract ในเครื่อง เพราะ Tesseract อ่านเลขไทยผิดบ่อย (เช่น ๒๕๖๙ → ๒๕๐๕)
+      let lastServerOcr = null;
+      function muServerOcrReady() {
+        try { return Boolean(MU.token && MU.settings && MU.settings.ocrServer); } catch (e) { return false; }
+      }
+      async function serverOcr(file, pct) {
+        if (!file || !muServerOcrReady()) return null;
+        if (file.size > 10 * 1024 * 1024) { lastServerOcr = { error: 'ไฟล์ใหญ่เกิน 10 MB — อ่านด้วย OCR ในเครื่องแทน' }; return null; }
+        const secretBox = document.getElementById('uploadSecret');
+        const useAi = !(secretBox && secretBox.checked);
+        const viaAi = Boolean(MU.settings.ocrGemini && useAi);
+        setUploadProgress(pct, viaAi ? 'Gemini กำลังอ่านหนังสือสแกน...' : 'Google OCR กำลังอ่านอักษรไทยจากไฟล์สแกน...', 'อ่านบนเซิร์ฟเวอร์ Google ของโรงเรียน อาจใช้เวลา 10–30 วินาที');
+        try {
+          const dataUrl = await readFileAsDataURL(file);
+          const mime = file.type || (/\.pdf$/i.test(file.name || '') ? 'application/pdf' : 'image/jpeg');
+          const r = await muApi('ocrFile', { data: dataUrl, mimeType: mime, fileName: file.name || '', useAi, ownerDepts: OWNER_DEPT_CHOICES });
+          if (r && String(r.text || '').replace(/\s+/g, '').length >= 25) { lastServerOcr = r; return r; }
+          lastServerOcr = { error: 'ไม่พบข้อความในไฟล์' };
+        } catch (err) {
+          lastServerOcr = { error: err && err.message ? err.message : String(err) };
+        }
+        return null;
       }
 
       async function runSafeOCR(imageSource, basePct, spanPct) {
@@ -6857,12 +6891,17 @@
                 return cv;
               } catch (e) { return pageImages[pn]; }
             };
-            const ocr1 = await runSafeOCR(await ocrSource(1), 42, 30);
-            let ocr2 = '';
-            if (pageImages[2]) {
-              ocr2 = await runSafeOCR(await ocrSource(2), 72, 12);
+            const srv = await serverOcr(file, 42);
+            if (srv) {
+              combinedText = String(srv.text).trim();
+            } else {
+              const ocr1 = await runSafeOCR(await ocrSource(1), 42, 30);
+              let ocr2 = '';
+              if (pageImages[2]) {
+                ocr2 = await runSafeOCR(await ocrSource(2), 72, 12);
+              }
+              combinedText = [ocr1, ocr2].filter(Boolean).join('\n\n').trim();
             }
-            combinedText = [ocr1, ocr2].filter(Boolean).join('\n\n').trim();
           }
 
           return { text: combinedText, pageImages };
@@ -7215,6 +7254,7 @@
         let extractedText = '';
         let pageImages = {};
         let rawPdfBytes = null;
+        lastServerOcr = null;
 
         try {
           if (isPdf) {
@@ -7228,7 +7268,8 @@
             setUploadProgress(22, '1/4 AI กำลังโหลดภาพสแกนหนังสือราชการ...', 'กำลังเตรียมอ่านข้อความภาษาไทยด้วย OCR');
             const dataUrl = await readFileAsDataURL(file);
             pageImages[1] = dataUrl;
-            extractedText = await runSafeOCR(dataUrl, 30, 50);
+            const srv = await serverOcr(file, 30);
+            extractedText = srv ? String(srv.text) : await runSafeOCR(dataUrl, 30, 50);
           } else if (isTxt) {
             setUploadProgress(35, '1/4 AI กำลังอ่านข้อความจากไฟล์...', fname);
             extractedText = await readFileAsText(file);
@@ -7246,6 +7287,23 @@
           analyzedDoc.rawText = String(extractedText === '__KNOWN_DOC_2786__' ? '' : (extractedText || '')).slice(0, 20000);
           analyzedDoc.sourceFileName = fname;
           analyzedDoc.receivedAt = new Date().toISOString();
+
+          // ผลจาก OCR บนเซิร์ฟเวอร์: Gemini ให้ช่องข้อมูลมาด้วย → กรอกให้อัตโนมัติ
+          const ocrInfo = lastServerOcr;
+          if (ocrInfo && ocrInfo.engine) {
+            analyzedDoc.ocrEngine = ocrInfo.engine;
+            if (ocrInfo.fields && typeof ocrInfo.fields === 'object') {
+              try {
+                applyAiResultToDoc(analyzedDoc, ocrInfo.fields, true);
+                if (analyzedDoc.complianceTitle) analyzedDoc.complianceTitle = analyzedDoc.complianceTitle.replace('Claude', 'Gemini');
+              } catch (e) {}
+            }
+            showToast(ocrInfo.engine === 'gemini' ? 'อ่านหนังสือสแกนด้วย Gemini และกรอกข้อมูลให้แล้ว — โปรดตรวจเลขที่ วันที่ และเรื่องก่อนบันทึก'
+              : 'อ่านหนังสือสแกนด้วย Google Drive OCR แล้ว — โปรดตรวจเลขที่ วันที่ และเรื่องก่อนบันทึก');
+          } else if (ocrInfo && ocrInfo.error) {
+            analyzedDoc.ocrEngine = 'tesseract';
+            showToast('OCR บนเซิร์ฟเวอร์ไม่สำเร็จ (' + ocrInfo.error + ') — ใช้ OCR ในเครื่องแทน ความแม่นยำต่ำกว่า โปรดตรวจเลขที่และวันที่ให้ละเอียด');
+          }
 
           // Real AI pass with Claude (when this page runs inside Claude); regex result stays as fallback
           if (aiSample && extractedText !== '__KNOWN_DOC_2786__') {
@@ -10476,7 +10534,7 @@
       // =====================================================================
       // ระบบหลังบ้านตั้งต้น (โรงเรียนบ้านโคกไพล) — โรงเรียนอื่นเชื่อมต่อระบบของตนเองได้ด้วยลิงก์ ?school=URL หรือหน้า "เชื่อมต่อระบบของโรงเรียน"
       const MU_DEFAULT_API = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec';
-      const MU_BACKEND_REQUIRED = 10;   // ต้องตรงกับ BACKEND_VERSION ใน Code.gs รุ่นล่าสุด
+      const MU_BACKEND_REQUIRED = 11;   // ต้องตรงกับ BACKEND_VERSION ใน Code.gs รุ่นล่าสุด
       const MU_CODE_URL = 'https://github.com/krutop/saraban-ai/blob/main/Code.gs';
       const MU_GUIDE_URL = 'https://github.com/krutop/saraban-ai/blob/main/SETUP.md';
       const MU_API_RX = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
@@ -12167,6 +12225,7 @@
       window.SarabanMU = { detectClass: t => muDetectClass(t), dept: v => normalizeSchoolDept(v), classifyDept: t => classifySchoolDepartment(t),
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
+        get: id => { const d = documents.find(x => x.id === id); return d ? { docNo: d.docNo, subject: d.subject, sender: d.sender, ownerDept: d.ownerDept, ocrEngine: d.ocrEngine || '', summaryActions: (d.summaryActions || []).slice() } : null; },
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
         stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y, hidden: Object.keys(x.hidden || {}), rect: ksRect(x) })); }); return o; },
         pdfStampCheck: async () => {
@@ -12459,11 +12518,17 @@
             <p class="mu-small">สร้างบอทกับ @BotFather แล้ววาง token (ไม่ต้องตั้ง webhook)</p>
             <label class="mu-f">Bot token ${s.hasTelegramToken ? '(ตั้งค่าแล้ว)' : ''}<input class="input-field" id="stTg" type="password" placeholder="${s.hasTelegramToken ? 'เว้นว่างถ้าไม่เปลี่ยน' : ''}" autocomplete="off"></label>
             <label class="mu-f">ชื่อบอท (เช่น @school_saraban_bot)<input class="input-field" id="stTgName" value="${escapeHtml(s.telegramBotName || '')}"></label>
+            <h4>การอ่านหนังสือสแกน (OCR)</h4>
+            <p class="mu-small">ค่าเริ่มต้นใช้ Google Drive OCR ในบัญชี Google ของโรงเรียน (ไม่มีค่าใช้จ่าย ไม่ต้องใช้ key) · เปิด Gemini เพื่อให้อ่านแม่นขึ้นและกรอกเลขที่ วันที่ เรื่อง ให้อัตโนมัติ ต้องใช้ API key จาก Google AI Studio และไฟล์จะถูกส่งไปประมวลผลที่บริการ Gemini · หนังสือที่ธุรการติ๊ก "ชั้นความลับ" ตอนอัปโหลดจะไม่ถูกส่งให้ Gemini · ถ้า Gemini ใช้ไม่ได้ ระบบจะกลับไปใช้ Drive OCR เอง</p>
+            <label class="mu-chk"><input type="checkbox" id="stGem" ${s.ocrGemini === 'true' ? 'checked' : ''}> ใช้ Gemini อ่านหนังสือสแกน${s.hasGeminiKey ? '' : ' (ต้องใส่ API key ก่อน)'}</label>
+            <label class="mu-f">Gemini API key ${s.hasGeminiKey ? '(ตั้งค่าแล้ว)' : ''}<input class="input-field" id="stGemKey" type="password" placeholder="${s.hasGeminiKey ? 'เว้นว่างถ้าไม่เปลี่ยน' : 'AIza...'}" autocomplete="off"></label>
+            ${s.hasGeminiKey ? '<label class="mu-chk"><input type="checkbox" id="stGemClear"> ลบ API key ที่บันทึกไว้</label>' : ''}
+            <label class="mu-f">ชื่อโมเดล Gemini (เปลี่ยนเมื่อ Google เลิกให้บริการรุ่นเดิม)<input class="input-field" id="stGemModel" value="${escapeHtml(s.geminiModel || '')}"></label>
             <button type="button" class="btn btn-primary btn-sm" id="stSave">บันทึกการตั้งค่า</button>`;
           const $m = q => body.querySelector(q);
           $m('#stLinkCopy').onclick = () => { try { navigator.clipboard.writeText($m('#stLink').value); } catch (e) {} $m('#stLink').select(); showToast('คัดลอกลิงก์แล้ว'); };
           $m('#stSave').onclick = e => muBusy(e.target, async () => {
-            await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value, docCode: $m('#stCode').value, orderIssuer: $m('#stIssuer').value } });
+            await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value, docCode: $m('#stCode').value, orderIssuer: $m('#stIssuer').value, ocrGemini: $m('#stGem').checked, geminiKey: $m('#stGemKey').value, geminiModel: $m('#stGemModel').value, clear_geminiKey: Boolean($m('#stGemClear') && $m('#stGemClear').checked) } });
             if (MU.reg) MU.reg.data = null;
             const me = await muApi('me'); MU.settings = me.settings;
             document.body.classList.toggle('mu-no-deputy', !MU.settings.hasDeputy);

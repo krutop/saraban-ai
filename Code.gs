@@ -57,9 +57,11 @@ var SHEETS = {
 };
 
 /** รุ่นของหลังบ้าน — หน้าเว็บใช้ตรวจว่าโรงเรียนต้องอัปเดต Code.gs หรือไม่ (เพิ่มเลขทุกครั้งที่ API เปลี่ยน) */
-var BACKEND_VERSION = 10;
+var BACKEND_VERSION = 11;
 
-var SECRET_SETTING_KEYS = ['lineToken', 'telegramToken'];
+var SECRET_SETTING_KEYS = ['lineToken', 'telegramToken', 'geminiKey'];
+var GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+var OCR_MAX_BYTES = 10 * 1024 * 1024;
 var TOKEN_HOURS = 24 * 7;
 
 /* ============================== HTTP ============================== */
@@ -638,6 +640,8 @@ API.getSettings = function (b, user) {
   Object.keys(s).forEach(function (k) { if (SECRET_SETTING_KEYS.indexOf(k) === -1) out[k] = s[k]; });
   out.hasLineToken = !!s.lineToken;
   out.hasTelegramToken = !!s.telegramToken;
+  out.hasGeminiKey = !!s.geminiKey;
+  out.geminiModel = s.geminiModel || GEMINI_DEFAULT_MODEL;
   out.driveFolderUrl = s.driveFolderId ? 'https://drive.google.com/drive/folders/' + s.driveFolderId : '';
   return out;
 };
@@ -645,10 +649,10 @@ API.getSettings = function (b, user) {
 API.saveSettings = function (b, user) {
   requireAdmin_(user);
   var s = b.settings || {};
-  ['schoolName', 'appUrl', 'telegramBotName', 'lineOaId', 'docCode', 'orderIssuer'].forEach(function (k) {
+  ['schoolName', 'appUrl', 'telegramBotName', 'lineOaId', 'docCode', 'orderIssuer', 'geminiModel'].forEach(function (k) {
     if (s[k] !== undefined) setSetting_(k, clean_(s[k]));
   });
-  ['hasDeputy', 'emailEnabled'].forEach(function (k) {
+  ['hasDeputy', 'emailEnabled', 'ocrGemini'].forEach(function (k) {
     if (s[k] !== undefined) setSetting_(k, s[k] ? 'true' : 'false');
   });
   SECRET_SETTING_KEYS.forEach(function (k) {
@@ -658,6 +662,118 @@ API.saveSettings = function (b, user) {
   log_(user, 'settings', '', '');
   return API.getSettings(b, user);
 };
+
+/* ============================== OCR หนังสือสแกน ==============================
+ * ลำดับ: Gemini (ถ้าผู้ดูแลเปิดใช้และไม่ใช่หนังสือลับ) → Google Drive OCR
+ * ไฟล์ชั่วคราวของ Drive OCR ถูกลบทันทีหลังอ่านข้อความ
+ */
+API.ocrFile = function (b, user) {
+  var data = String(b.data || '').replace(/^data:[^,]*,/, '');
+  if (!data) throw new Error('ไม่มีไฟล์สำหรับอ่านข้อความ');
+  var mime = String(b.mimeType || '');
+  if (!/^(application\/pdf|image\/(png|jpeg|gif|bmp|webp|tiff))$/.test(mime)) throw new Error('OCR รองรับเฉพาะ PDF และรูปภาพ');
+  var bytes = Utilities.base64Decode(data);
+  if (bytes.length > OCR_MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 10 MB สำหรับ OCR บนเซิร์ฟเวอร์');
+  var s = getSettings_();
+  var errors = [];
+  if (s.ocrGemini === 'true' && s.geminiKey && b.useAi !== false) {
+    try {
+      var g = geminiRead_(s, bytes, mime, b.fileName, b.ownerDepts);
+      if (g && g.text) return { engine: 'gemini', text: g.text, fields: g.fields || null, model: g.model };
+      errors.push('Gemini: ไม่พบข้อความ');
+    } catch (err) { errors.push('Gemini: ' + (err && err.message ? err.message : err)); }
+  }
+  try {
+    var t = driveOcr_(bytes, mime);
+    return { engine: 'drive', text: t, warnings: errors };
+  } catch (err2) {
+    errors.push('Drive OCR: ' + (err2 && err2.message ? err2.message : err2));
+  }
+  log_(user, 'ocr-error', '', errors.join(' | '));
+  throw new Error('อ่านข้อความจากไฟล์สแกนไม่สำเร็จ — ' + errors.join(' | '));
+};
+
+function driveOcr_(bytes, mime) {
+  // ใช้สิทธิ์ Google Drive เดิมของสคริปต์ (DriveApp) — ไม่ต้องขอสิทธิ์เพิ่ม
+  var token = ScriptApp.getOAuthToken();
+  var boundary = 'saraban' + Utilities.getUuid().replace(/-/g, '');
+  var meta = JSON.stringify({ name: 'saraban-ocr-' + Date.now(), mimeType: 'application/vnd.google-apps.document' });
+  var head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+    '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes();
+  var tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes();
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=th&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + boundary,
+    payload: head.concat(bytes).concat(tail),
+    headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true
+  });
+  if (res.getResponseCode() >= 300) throw new Error(driveErr_(res));
+  var id = JSON.parse(res.getContentText()).id;
+  try {
+    var ex = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fplain', {
+      headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true
+    });
+    if (ex.getResponseCode() >= 300) throw new Error(driveErr_(ex));
+    var text = ex.getBlob().getDataAsString('UTF-8').replace(/^﻿/, '').replace(/\r\n/g, '\n').trim();
+    if (!text) throw new Error('ไม่พบข้อความในไฟล์');
+    return text;
+  } finally {
+    try {
+      UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+    } catch (e) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e2) {} }
+  }
+}
+
+function driveErr_(res) {
+  var msg = '';
+  try { msg = JSON.parse(res.getContentText()).error.message; } catch (e) { msg = res.getContentText().slice(0, 200); }
+  if (/has not been used|is disabled|accessNotConfigured/i.test(msg)) {
+    return 'ยังไม่ได้เปิด Drive API — ใน Apps Script กด "บริการ +" แล้วเพิ่ม Drive API จากนั้นทำการทำให้ใช้งานได้เวอร์ชันใหม่';
+  }
+  return 'HTTP ' + res.getResponseCode() + ' ' + msg;
+}
+
+function geminiRead_(s, bytes, mime, fileName, ownerDepts) {
+  var model = String(s.geminiModel || GEMINI_DEFAULT_MODEL).trim();
+  var depts = Array.isArray(ownerDepts) ? ownerDepts.map(String).slice(0, 12) : [];
+  var prompt = [
+    'คุณเป็นผู้ช่วยงานสารบรรณของโรงเรียนในสังกัดสำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน',
+    'อ่านหนังสือราชการในไฟล์แนบ (ภาพสแกน) แล้วตอบเป็น JSON ตาม schema นี้เท่านั้น:',
+    '{"fullText":"","docNo":"","docDate":"","subject":"","to":"","attachment":"","sender":"","senderUnit":"","signer":"","ownerDept":"","mainDueDate":"","mainDueISO":"","laws":[],"summaryActions":[],"complianceNote":"","involvesClause213":false,"deadlines":[{"dateLabel":"","desc":"","hard":false}],"tasks":[{"title":"","recipient":"","due":"","dueISO":""}]}',
+    'กติกา:',
+    '1) fullText = ข้อความทั้งหมดในหนังสือตามที่ปรากฏ ทีละบรรทัด คงเลขไทยตามต้นฉบับ ไม่สรุป ไม่แก้คำ',
+    '2) ช่องอื่นใช้เฉพาะข้อมูลที่ปรากฏในหนังสือ ห้ามเดา ถ้าไม่มีใส่ "" หรือ []',
+    '3) docNo ไม่ต้องมีคำว่า "ที่" นำหน้า • ในช่องอื่นนอกจาก fullText ตัวเลขใช้เลขอารบิก • วันที่แบบไทย เช่น 11 พฤศจิกายน 2569',
+    '4) mainDueISO และ dueISO ใช้ YYYY-MM-DD ปีคริสต์ศักราช ถ้าเป็นระยะเวลาสัมพัทธ์ใส่ ""',
+    depts.length ? '5) ownerDept เลือก 1 ค่าจาก: ' + depts.join(' | ') : '5) ownerDept ใส่ ""',
+    '6) senderUnit = ส่วนงานเจ้าของเรื่องและเบอร์โทรท้ายหนังสือ • signer = ชื่อและตำแหน่งผู้ลงนาม',
+    '7) summaryActions = สิ่งที่โรงเรียนต้องปฏิบัติ 1-6 ข้อ • tasks = งานที่ต้องจัดส่ง/รายงาน 1 รายการต่อ 1 หน่วยงานปลายทาง',
+    '8) laws = ระเบียบ กฎหมาย คำสั่ง หรือหนังสือสั่งการที่อ้างถึง • deadlines = กำหนดเวลาทุกจุด hard=true เมื่อระบุวันแน่นอน',
+    '9) involvesClause213 = true เฉพาะเรื่องแต่งตั้งผู้ตรวจสอบพัสดุประจำปีตามระเบียบกระทรวงการคลังฯ ข้อ 213',
+    'ชื่อไฟล์: ' + String(fileName || '').slice(0, 120)
+  ].join('\n');
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': s.geminiKey },
+    payload: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: Utilities.base64Encode(bytes) } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+    })
+  });
+  var code = res.getResponseCode();
+  if (code >= 300) {
+    var m = '';
+    try { m = JSON.parse(res.getContentText()).error.message; } catch (e) { m = res.getContentText().slice(0, 200); }
+    if (code === 404) m = 'ไม่พบโมเดล "' + model + '" — ผู้ดูแลระบบเปลี่ยนชื่อโมเดลได้ในหน้าตั้งค่า';
+    throw new Error('HTTP ' + code + ' ' + m);
+  }
+  var j = JSON.parse(res.getContentText());
+  var parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  var raw = parts.map(function (p) { return p.text || ''; }).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  var obj = JSON.parse(raw);
+  var text = String(obj.fullText || '').trim();
+  delete obj.fullText;
+  return { text: text, fields: obj, model: model };
+}
 
 API.changePassword = function (b, user) {
   requireFields_(b, ['oldPassword', 'newPassword']);
@@ -1057,7 +1173,8 @@ function publicSettings_() {
     lineEnabled: !!s.lineToken, telegramEnabled: !!s.telegramToken,
     telegramBotName: s.telegramBotName || '', lineOaId: s.lineOaId || '',
     actingDirectorId: s.actingDirectorId || '', actingDirectorName: actingName_(s.actingDirectorId),
-    docCode: s.docCode || '', orderIssuer: s.orderIssuer || '', backendVersion: BACKEND_VERSION
+    docCode: s.docCode || '', orderIssuer: s.orderIssuer || '', backendVersion: BACKEND_VERSION,
+    ocrServer: true, ocrGemini: s.ocrGemini === 'true' && !!s.geminiKey
   };
 }
 
