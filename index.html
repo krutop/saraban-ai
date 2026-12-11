@@ -1007,6 +1007,23 @@
       display: flex;
     }
 
+    /* ซูมต้นฉบับ */
+    .doc-reader-bar { flex-wrap: wrap; }
+    .doc-zoom { display: inline-flex; align-items: center; gap: 4px; }
+    .doc-zoom button { min-width: 32px; padding: 4px 8px; }
+    .doc-zoom .dz-pct { min-width: 46px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--ink-secondary); }
+    .doc-paper.dz-on { overflow: auto; }
+    .doc-paper.dz-on .doc-uploaded-img { max-width: none; width: calc(var(--dz, 1) * 100%); }
+    .doc-reader.dz-full { position: fixed; inset: 10px; z-index: 9000; display: flex; flex-direction: column; background: #eef2f7; border-radius: 10px; box-shadow: 0 20px 60px rgba(15, 23, 42, .35); }
+    .doc-reader.dz-full .doc-paper { max-height: none; flex: 1; }
+    .doc-reader.dz-full #muAttach { display: none; }
+    .meta-edit-bar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
+    .meta-edit-form { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .meta-edit-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink-secondary); }
+    .meta-edit-form .full { grid-column: 1 / -1; }
+    .meta-edit-form .mef-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+    @media (max-width: 720px) { .meta-edit-form { grid-template-columns: 1fr; } }
+
     .doc-uploaded-img {
       display: block;
       max-width: 100%;
@@ -2568,6 +2585,13 @@
                 <button type="button" class="filter-btn active" data-page="1">หน้าที่ 1</button>
                 <button type="button" class="filter-btn" data-page="2">หน้าที่ 2</button>
                 <button type="button" class="filter-btn" data-page="stamped" id="btnViewStampedTab" style="display: none;">ไฟล์เกษียนแล้ว</button>
+              </div>
+              <div class="doc-zoom" id="docZoomBar" aria-label="ซูมเอกสารต้นฉบับ">
+                <button type="button" class="btn btn-secondary btn-sm" data-dz="out" title="ย่อ (Ctrl + ลูกกลิ้งเมาส์)" aria-label="ย่อ">−</button>
+                <span class="dz-pct" id="docZoomPct">100%</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-dz="in" title="ขยาย (Ctrl + ลูกกลิ้งเมาส์)" aria-label="ขยาย">+</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-dz="fit" title="พอดีความกว้าง">พอดี</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-dz="full" id="docZoomFull" title="ขยายเต็มจอ (Esc เพื่อปิด)">⛶ เต็มจอ</button>
               </div>
             </div>
             <div class="doc-paper" id="docPaperContent">
@@ -4137,7 +4161,10 @@
           aiTag.textContent = doc.aiAnalyzed ? 'วิเคราะห์โดย Claude' + (doc.aiAnalyzedAt ? ' • ' + doc.aiAnalyzedAt : '') : '';
         }
 
-        docMetaGrid.innerHTML = `
+        metaRenderEditBar(doc);
+        if (metaEditingId === doc.id) {
+          metaRenderForm(doc);
+        } else docMetaGrid.innerHTML = `
           <div class="meta-item">
             <div class="meta-label">เลขที่หนังสือ / ลงวันที่</div>
             <div class="meta-value">${escapeHtml(doc.docNo)} (${escapeHtml(doc.docDate)})</div>
@@ -4190,7 +4217,157 @@
         } else {
           docPaperContent.innerHTML = (doc.pages && doc.pages[activePage]) || doc.pages[1] || '';
         }
+        dzApply(false);
       }
+
+      // ===== แก้ไขข้อมูลที่ AI อ่านจากหนังสือ (เลขที่ วันที่ เรื่อง ส่วนราชการ ฯลฯ) =====
+      let metaEditingId = null;
+      const META_FIELDS = [
+        ['subject', 'เรื่อง', 'full'], ['docNo', 'ที่ (เลขที่หนังสือ)'], ['docDate', 'ลงวันที่'],
+        ['sender', 'ส่วนราชการเจ้าของเรื่อง', 'full'], ['to', 'เรียน'], ['attachment', 'สิ่งที่ส่งมาด้วย'],
+        ['signer', 'ผู้ลงนาม'], ['senderUnit', 'ช่องทางติดต่อ (ส่วนงาน / โทร.)']
+      ];
+      function metaCanEdit(doc) {
+        if (!doc || doc._lite) return false;
+        try { if (MU.user) return Boolean(MU.user.isAdmin || MU.user.role === 'clerk'); } catch (e) {}
+        return true;
+      }
+      function metaRenderEditBar(doc) {
+        let bar = document.getElementById('metaEditBar');
+        if (!bar) {
+          bar = document.createElement('div'); bar.id = 'metaEditBar'; bar.className = 'meta-edit-bar';
+          docMetaGrid.parentNode.insertBefore(bar, docMetaGrid);
+        }
+        const can = metaCanEdit(doc) && metaEditingId !== doc.id;
+        bar.innerHTML = can ? '<button type="button" class="btn btn-secondary btn-sm" id="btnMetaEdit">✏️ แก้ไขข้อมูลที่ AI อ่านผิด</button>' : '';
+        bar.style.display = can ? '' : 'none';
+        const b = document.getElementById('btnMetaEdit');
+        if (b) b.onclick = () => { metaEditingId = doc.id; renderStep1(doc); const f = docMetaGrid.querySelector('input'); if (f) f.focus(); };
+      }
+      function metaRenderForm(doc) {
+        docMetaGrid.innerHTML = `<form class="meta-edit-form" id="metaEditForm">
+          ${META_FIELDS.map(([k, label, cls]) => `<label class="${cls || ''}">${label}<input class="input-field" name="${k}" value="${escapeHtml(doc[k] || '')}" autocomplete="off"></label>`).join('')}
+          <div class="mu-small full" style="font-weight:400">ตรวจกับต้นฉบับทางขวา (ซูมได้) · บันทึกแล้วทะเบียนรับและคำเกษียนที่ยังไม่ได้พิมพ์แก้เองจะใช้ข้อมูลใหม่</div>
+          <div class="mef-actions"><button type="button" class="btn btn-secondary btn-sm" id="metaCancel">ยกเลิก</button><button type="submit" class="btn btn-primary btn-sm">บันทึกข้อมูล</button></div>
+        </form>`;
+        const form = document.getElementById('metaEditForm');
+        document.getElementById('metaCancel').onclick = () => { metaEditingId = null; renderStep1(doc); };
+        form.onsubmit = e => {
+          e.preventDefault();
+          const changed = [];
+          META_FIELDS.forEach(([k, label]) => {
+            const v = String(form.elements[k].value || '').replace(/\s+/g, ' ').trim();
+            if (v !== String(doc[k] || '').trim()) { changed.push(label); doc[k] = v; }
+          });
+          metaEditingId = null;
+          if (changed.length) {
+            doc.history = doc.history || [];
+            doc.metaEditedAt = new Date().toISOString();
+            renderAll();
+            scheduleSave();
+            const ce = doc.customEndorse || {};
+            showToast('บันทึกการแก้ไขแล้ว: ' + changed.join(', ') + (ce.t1Edited || ce.t2Edited || ce.t3Edited ? ' — คำเกษียนที่พิมพ์แก้เองไว้แล้วไม่เปลี่ยนตาม โปรดตรวจอีกครั้ง' : ''));
+          } else renderStep1(doc);
+        };
+      }
+
+      // ===== ซูมเอกสารต้นฉบับ =====
+      let dzLevel = 1;
+      const DZ_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+      const dzCache = new Map();
+      let dzTimer = null;
+      function dzSet(level, anchor) {
+        const paper = docPaperContent;
+        const old = dzLevel;
+        level = Math.max(DZ_STEPS[0], Math.min(DZ_STEPS[DZ_STEPS.length - 1], level));
+        if (level === old) return;
+        // จุดที่มองอยู่ (กลางกรอบ หรือจุดเมาส์) คงที่หลังซูม
+        const ax = anchor ? anchor.x : paper.clientWidth / 2, ay = anchor ? anchor.y : paper.clientHeight / 2;
+        const cx = (paper.scrollLeft + ax) / Math.max(1, paper.scrollWidth), cy = (paper.scrollTop + ay) / Math.max(1, paper.scrollHeight);
+        dzLevel = level;
+        dzApply(true);
+        paper.scrollLeft = cx * paper.scrollWidth - ax;
+        paper.scrollTop = cy * paper.scrollHeight - ay;
+      }
+      function dzApply(fromZoom) {
+        const paper = docPaperContent;
+        if (!paper) return;
+        paper.style.setProperty('--dz', String(dzLevel));
+        paper.classList.toggle('dz-on', dzLevel !== 1);
+        const pct = document.getElementById('docZoomPct');
+        if (pct) pct.textContent = Math.round(dzLevel * 100) + '%';
+        clearTimeout(dzTimer);
+        dzTimer = setTimeout(dzSharpen, fromZoom ? 250 : 0);
+      }
+      // ซูมเกิน 100%: วาดหน้า PDF ใหม่ให้คมชัดตามระดับซูม (ไม่บันทึกลงหนังสือ)
+      async function dzSharpen() {
+        const doc = getActiveDoc();
+        const img = docPaperContent.querySelector('img.doc-uploaded-img');
+        if (!img || !doc || !doc.rawPdfBytes || !window.pdfjsLib || (activePage !== '1' && activePage !== '2')) return;
+        if (!img.dataset.lowSrc) img.dataset.lowSrc = img.src;
+        const want = dzLevel * (window.devicePixelRatio || 1);
+        if (want <= 1.05) { if (img.src !== img.dataset.lowSrc) img.src = img.dataset.lowSrc; return; }
+        const pageNo = Number(activePage);
+        const box = docPaperContent.clientWidth || 600;
+        const key = doc.id + '|' + pageNo + '|' + Math.ceil(want * 2) / 2 + '|' + Math.ceil(box / 100);
+        let url = dzCache.get(key);
+        if (!url) {
+          try {
+            const pdf = await window.pdfjsLib.getDocument({ data: doc.rawPdfBytes.slice(0) }).promise;
+            if (pageNo > pdf.numPages) return;
+            const pg = await pdf.getPage(pageNo);
+            const base = pg.getViewport({ scale: 1 });
+            const sc = Math.min(5, (box * Math.ceil(want * 2) / 2) / base.width);
+            const vp = pg.getViewport({ scale: sc });
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+            const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+            await pg.render({ canvasContext: cx, viewport: vp }).promise;
+            url = cv.toDataURL('image/jpeg', 0.9);
+            if (dzCache.size > 6) dzCache.delete(dzCache.keys().next().value);
+            dzCache.set(key, url);
+            try { pdf.destroy(); } catch (e) {}
+          } catch (e) { return; }
+        }
+        const cur = docPaperContent.querySelector('img.doc-uploaded-img');
+        if (cur && getActiveDoc() === doc && dzLevel * (window.devicePixelRatio || 1) > 1.05) {
+          if (!cur.dataset.lowSrc) cur.dataset.lowSrc = cur.src;
+          cur.src = url;
+        }
+      }
+      function dzStep(dir, anchor) {
+        const i = DZ_STEPS.findIndex(v => v >= dzLevel - 1e-6);
+        const idx = dir > 0 ? (DZ_STEPS[i] > dzLevel + 1e-6 ? i : i + 1) : i - 1;
+        dzSet(DZ_STEPS[Math.max(0, Math.min(DZ_STEPS.length - 1, idx))], anchor);
+      }
+      function dzToggleFull(on) {
+        const reader = docPaperContent.closest('.doc-reader');
+        if (!reader) return;
+        const full = on === undefined ? !reader.classList.contains('dz-full') : on;
+        reader.classList.toggle('dz-full', full);
+        document.body.style.overflow = full ? 'hidden' : '';
+        const b = document.getElementById('docZoomFull');
+        if (b) b.textContent = full ? '✕ ปิดเต็มจอ' : '⛶ เต็มจอ';
+        dzApply(true);
+      }
+      (function dzWire() {
+        const bar = document.getElementById('docZoomBar');
+        if (bar) bar.addEventListener('click', e => {
+          const b = e.target.closest('[data-dz]'); if (!b) return;
+          const a = b.getAttribute('data-dz');
+          if (a === 'in') dzStep(1); else if (a === 'out') dzStep(-1); else if (a === 'fit') dzSet(1); else if (a === 'full') dzToggleFull();
+        });
+        const paper = document.getElementById('docPaperContent');
+        if (paper) paper.addEventListener('wheel', e => {
+          if (!e.ctrlKey) return;
+          e.preventDefault();
+          const r = paper.getBoundingClientRect();
+          dzStep(e.deltaY < 0 ? 1 : -1, { x: e.clientX - r.left, y: e.clientY - r.top });
+        }, { passive: false });
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') { const rd = paper && paper.closest('.doc-reader'); if (rd && rd.classList.contains('dz-full')) dzToggleFull(false); }
+        });
+      })();
 
       function isClause213Doc(doc) {
         return (doc.roles || []).some(r => r.forbidProcurementOfficer) ||
