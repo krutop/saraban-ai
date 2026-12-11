@@ -2219,6 +2219,20 @@
     .mu-pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 12px; background: #eef4ff; color: var(--brand, #1e3a8a); margin-top: 3px; }
     .mu-pill.turn { background: #fff1c2; color: #8a5a00; }
     .mu-pill.warn { background: #fde7d9; color: #9a3d00; }
+    .mu-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin: 2px 4px 0 0; border: 1.5px solid; vertical-align: middle; }
+    .mu-chip.urg { color: #b91c1c; border-color: #dc2626; background: #fff; }
+    .mu-chip.urg3 { color: #fff; background: #dc2626; }
+    .mu-chip.sec { color: #fff; background: #111827; border-color: #111827; }
+    tr.mu-row-urgent td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
+    .mu-intake .mu-intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+    .mu-intake .mu-f { display: block; font-size: 12.5px; font-weight: 600; margin-top: 6px; }
+    .mu-intake .mu-f .input-field, .mu-intake .mu-f select { margin-top: 3px; width: 100%; }
+    .mu-intake-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+    .mu-kind { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; }
+    .mu-kind.on { border-color: #2563eb; background: #eff6ff; }
+    .mu-kind span { display: flex; flex-direction: column; } .mu-kind small { color: #64748b; font-weight: 400; font-size: 11.8px; }
+    .mu-people { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-weight: 400; }
+    .mu-people small { color: #64748b; }
     .tier-config-box.mu-locked { opacity: .82; }
     .mu-tier-note { font-size: 12.5px; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; color: #475569; }
     .mu-modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 8000; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -10439,7 +10453,38 @@
         if (!s || !me) return false;
         return (s.stage === me.role && s.holderRole === me.role) || muActsAtDirector(doc);
       }
-      const MU_STAGE_ALLOWED = { clerk: [1], deputy: [2], director: [3], returned: [4, 5], distributed: [5, 6], filed: [6] };
+      const MU_STAGE_ALLOWED = { intake: [1], rejected: [1], clerk: [1], deputy: [2], director: [3], returned: [4, 5], distributed: [5, 6], filed: [6] };
+
+      // ---------- ชั้นความเร็ว / ชั้นความลับ / การคัดแยก (คู่มือธุรการโรงเรียน สพฐ.) ----------
+      const MU_URGENCY = ['ด่วน', 'ด่วนมาก', 'ด่วนที่สุด'];
+      const MU_SECRECY = ['ปกปิด', 'ลับ', 'ลับมาก', 'ลับที่สุด'];
+      const MU_RETURN_REASONS = ['ส่งผิดหน่วยงาน', 'ไม่มีผู้ลงนาม', 'เอกสาร/สิ่งที่ส่งมาด้วยไม่ครบ'];
+      function muUrgRank(u) { return MU_URGENCY.indexOf(u || '') + 1; }
+      // อ่านหัวหนังสือ: ชั้นความเร็ว/ชั้นความลับพิมพ์เป็นบรรทัดเดี่ยวด้านบนของหนังสือ
+      function muDetectClass(text) {
+        const lines = thaiDigitsToArabic(String(text || '')).split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 18);
+        let urgency = '', secrecy = '';
+        lines.forEach(l => {
+          const u = l.match(/(?:^|\s)(ด่วนที่สุด|ด่วนมาก|ด่วน)(?=\s|$)/);
+          if (u && muUrgRank(u[1]) > muUrgRank(urgency) && l.length <= 60) urgency = u[1];
+          const c = l.match(/^(ลับที่สุด|ลับมาก|ลับ|ปกปิด)(?:\s|$)/) || l.match(/(?:^|\s)(ลับที่สุด|ลับมาก|ปกปิด)(?=\s|$)/);
+          if (c && !secrecy && l.length <= 40) secrecy = c[1];
+        });
+        return { urgency, secrecy };
+      }
+      function muClassChips(doc, s) {
+        const u = (s && s.urgency !== undefined ? s.urgency : doc.urgency) || '';
+        const c = (s && s.secrecy !== undefined ? s.secrecy : doc.secrecy) || '';
+        return (u ? `<span class="mu-chip urg urg${muUrgRank(u)}">${escapeHtml(u)}</span>` : '') +
+          (c ? `<span class="mu-chip sec">🔒 ${escapeHtml(c)}</span>` : '');
+      }
+      function muRegLabel(s) {
+        if (!s) return '';
+        if (s.stage === 'intake') return 'รอคัดแยก/ยังไม่ลงทะเบียน';
+        if (s.stage === 'rejected') return 'ส่งคืนต้นทาง (ไม่ลงทะเบียน)';
+        if (!s.regNo) return s.intake === 'direct' ? 'ไม่ลงทะเบียน (เสนอโดยตรง)' : 'ยังไม่ลงทะเบียน';
+        return 'ทะเบียนรับ ' + s.regNo;
+      }
       const MU = {
         user: null, token: '', settings: {}, directory: [], unread: 0,
         knownIds: new Set(), saving: false, saveQueued: false, pollTimer: null, passNext: false,
@@ -10496,7 +10541,10 @@
       }
 
       function muFields(doc) {
-        return { docNo: doc.docNo, docDate: doc.docDate, fromAgency: doc.sender, subject: doc.subject, dueDate: doc.mainDueDate, toWhom: doc.toWhom || '' };
+        const f = { docNo: doc.docNo, docDate: doc.docDate, fromAgency: doc.sender, subject: doc.subject, dueDate: doc.mainDueDate, toWhom: doc.toWhom || '' };
+        if (doc.urgency !== undefined) f.urgency = doc.urgency || '';
+        if (doc.secrecy !== undefined) f.secrecy = doc.secrecy || '';
+        return f;
       }
 
       function muCanEdit(doc) {
@@ -10534,6 +10582,8 @@
 
       function muApplySummary(doc, s) {
         doc._srv = s;
+        if (s.urgency !== undefined) doc.urgency = s.urgency || '';
+        if (s.secrecy !== undefined) doc.secrecy = s.secrecy || '';
         doc._rev = Number(s.rev) || 0;
         muReconcileStage(doc);
       }
@@ -10628,16 +10678,23 @@
                 const rf = ensureRoutingFlow(doc);
                 if (rf.currentStage < 2) { rf.currentStage = 2; rf.completedStages[1] = 'ข้าม (รอง ผอ. ลงรับเอง)'; }
               }
+              if (doc.urgency === undefined || doc.secrecy === undefined) {
+                const det = muDetectClass(doc.rawText || getDocText(doc));
+                if (doc.urgency === undefined) doc.urgency = det.urgency;
+                if (doc.secrecy === undefined) doc.secrecy = det.secrecy;
+                doc._detected = det;
+              }
               const payload = muSerialize(doc);
               try {
-                const r = await muApi('createDoc', { id: doc.id, fields: muFields(doc), payload, lite: muLite(doc) });
-                doc._srv = { id: r.id, regNo: r.regNo, stage: r.stage, holderRole: r.holderRole, originRole: MU.user.role, rev: r.rev, myTurn: true, stageLabel: '' };
+                const r = await muApi('createDoc', { id: doc.id, intake: 'pending', fields: muFields(doc), payload, lite: muLite(doc) });
+                doc._srv = { id: r.id, regNo: r.regNo, stage: r.stage, holderRole: r.holderRole, originRole: MU.user.role, rev: r.rev, myTurn: true, stageLabel: r.stage === 'intake' ? 'รอคัดแยก/ลงทะเบียนรับ' : '', urgency: doc.urgency, secrecy: doc.secrecy };
                 doc._rev = r.rev; doc._syncedSig = muHash(payload);
                 MU.knownIds.add(doc.id);
                 const rf = ensureRoutingFlow(doc);
-                if (!rf.archiveRegNo) rf.archiveRegNo = r.regNo;
+                if (r.regNo && !rf.archiveRegNo) rf.archiveRegNo = r.regNo;
                 changed++;
-                showToast('ลงทะเบียนรับเข้าระบบกลางแล้ว เลขรับ ' + r.regNo);
+                showToast(r.regNo ? 'ลงทะเบียนรับเข้าระบบกลางแล้ว เลขรับ ' + r.regNo : 'รับหนังสือเข้าระบบแล้ว — กรุณาคัดแยกหนังสือ (ลงทะเบียนรับ / เสนอโดยตรง / ส่งคืน) ที่แถบด้านบน');
+                if (doc.id === activeDocId) setTimeout(() => muRenderAllOrig(), 50);
               } catch (err) { failed = err.message; }
               continue;
             }
@@ -10806,8 +10863,9 @@
           if (doc._sample) tag.innerHTML = '<span class="mu-pill">หนังสือตัวอย่าง (ไม่บันทึกขึ้นระบบ)</span>';
           else if (!s) tag.innerHTML = '<span class="mu-pill warn">ยังไม่ได้บันทึกขึ้นระบบกลาง</span>';
           else {
-            const where = (s.stage === 'distributed' || s.stage === 'filed') ? s.stageLabel : `อยู่ที่ ${MU_ROLE_LABEL[s.holderRole] || '-'}`;
-            tag.innerHTML = `<span class="mu-pill">ทะเบียนรับ ${escapeHtml(s.regNo || '')}</span>${s.attachmentCount ? ` <span class="mu-pill">📎 ${s.attachmentCount} ไฟล์</span>` : ''} <span class="mu-pill ${s.myTurn ? 'turn' : ''}">${s.myTurn ? (MU.user.role === 'staff' ? '● รอท่านกดรับทราบ' : '● รอท่านดำเนินการ') : escapeHtml(where)}</span>`;
+            const where = (s.stage === 'distributed' || s.stage === 'filed' || s.stage === 'rejected') ? s.stageLabel : `อยู่ที่ ${MU_ROLE_LABEL[s.holderRole] || '-'}`;
+            if (muUrgRank(s.urgency) >= 2 && s.myTurn) tr.classList.add('mu-row-urgent');
+            tag.innerHTML = `${muClassChips(doc, s)}<span class="mu-pill ${s.stage === 'intake' ? 'warn' : ''}">${escapeHtml(muRegLabel(s))}</span>${s.attachmentCount ? ` <span class="mu-pill">📎 ${s.attachmentCount} ไฟล์</span>` : ''} <span class="mu-pill ${s.myTurn ? 'turn' : ''}">${s.myTurn ? (MU.user.role === 'staff' ? '● รอท่านกดรับทราบ' : '● รอท่านดำเนินการ') : escapeHtml(where)}</span>`;
           }
           cell.appendChild(tag);
           const del = tr.querySelector('.btn-delete-doc');
@@ -10842,7 +10900,9 @@
         const doc = getActiveDoc(); const s = doc._srv; const me = MU.user;
         if (doc._sample) { el.innerHTML = '<div class="mu-banner">นี่คือหนังสือตัวอย่างของระบบ ยังไม่มีหนังสือในระบบกลาง' + (me.role === 'clerk' || me.role === 'deputy' ? ' — กด "อัปโหลดหนังสือราชการใหม่" เพื่อลงรับหนังสือฉบับแรก' : '') + '</div>'; return; }
         if (!s) { el.innerHTML = '<div class="mu-banner warn">กำลังบันทึกหนังสือฉบับนี้ขึ้นระบบกลาง...</div>'; return; }
+        if (s.stage === 'intake' && s.myTurn) { muRenderIntakeForm(el, doc); return; }
         let action = '';
+        if (s.stage === 'rejected') action = `<div class="mu-hint">เหตุผลที่ส่งคืน: ${escapeHtml(s.intakeNote || '-')} — ไม่ออกเลขทะเบียนรับ</div>`;
         if (me.role === 'staff') {
           const mine = s.myAck !== undefined && (doc.assignedStaff || []).some(a => muUserByName(a.name) && muUserByName(a.name).id === me.id);
           action = s.myTurn
@@ -10856,7 +10916,7 @@
           action = `${goLabel ? `<button type="button" class="btn btn-primary btn-sm" id="muGoStep5">${goLabel}</button>` : ''}<div class="mu-hint">${escapeHtml(hint)}</div>`;
         }
         el.innerHTML = `<div class="mu-banner ${s.myTurn ? 'turn' : ''}">
-          <div><div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')}</div><strong>ทะเบียนรับ ${escapeHtml(s.regNo || '')}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
+          <div><div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')} ${muClassChips(doc, s)}</div><strong>${escapeHtml(muRegLabel(s))}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
           <div class="mu-banner-actions">${action}</div></div>`;
         const ack = document.getElementById('muAckBtn');
         if (ack) ack.onclick = async () => {
@@ -10873,12 +10933,70 @@
         if (g5) g5.onclick = () => muShowPage(MU.page === 'sec-step5' ? 'sec-step2' : (doc._srv && (doc._srv.stage === 'returned' || doc._srv.stage === 'distributed') && MU.page !== 'sec-step2' ? 'sec-step2' : 'sec-step5'));
       }
 
+      // ---------- คัดแยกหนังสือรับ 3 ทาง ----------
+      function muRenderIntakeForm(el, doc) {
+        const s = doc._srv;
+        const det = doc._detected || muDetectClass(doc.rawText || getDocText(doc));
+        const st = doc._intakeUi || (doc._intakeUi = { kind: 'register', urgency: doc.urgency || '', secrecy: doc.secrecy || '', note: '', reason: MU_RETURN_REASONS[0], users: [] });
+        const people = (MU.directory || []).filter(u => u.id !== MU.user.id);
+        const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${v}</option>`).join('');
+        const detNote = [det.urgency ? `"${det.urgency}"` : '', det.secrecy ? `"${det.secrecy}"` : ''].filter(Boolean).join(' และ ');
+        el.innerHTML = `<div class="mu-banner turn mu-intake">
+          <div style="flex:1;min-width:0">
+            <div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')} ${muClassChips(doc, { urgency: st.urgency, secrecy: st.secrecy })}</div>
+            <strong>คัดแยกหนังสือรับ</strong> <span class="mu-hint" style="display:inline">ตามขั้นตอนการรับหนังสือ (คู่มือการปฏิบัติงานธุรการโรงเรียน สพฐ.) — ยังไม่ออกเลขทะเบียนรับจนกว่าจะยืนยัน</span>
+            <div class="mu-intake-grid">
+              <label class="mu-f">ชั้นความเร็ว<select class="input-field" id="inUrg">${opt(MU_URGENCY, st.urgency, 'ปกติ (ไม่ระบุ)')}</select></label>
+              <label class="mu-f">ชั้นความลับ<select class="input-field" id="inSec">${opt(MU_SECRECY, st.secrecy, 'ไม่มีชั้นความลับ')}</select></label>
+            </div>
+            ${detNote ? `<div class="mu-hint">🔎 ระบบพบคำว่า ${escapeHtml(detNote)} ที่หัวหนังสือ — ตรวจกับต้นฉบับอีกครั้ง</div>` : '<div class="mu-hint">ระบบไม่พบชั้นความเร็ว/ชั้นความลับที่หัวหนังสือ — ตรวจกับต้นฉบับแล้วเลือกเองถ้ามี</div>'}
+            ${st.secrecy ? '<div class="mu-hint">🔒 หนังสือชั้นความลับ: เปิดได้เฉพาะผู้อยู่ในสายงานและผู้ได้รับมอบ การแจ้งเตือนทางอีเมล/LINE/Telegram จะไม่ส่งชื่อเรื่องและเนื้อหา</div>' : ''}
+            <div class="mu-intake-kinds">
+              ${[['register', '① ลงทะเบียนรับ', 'หนังสือราชการ — ออกเลขทะเบียนรับ แล้วเกษียนเสนอตามสายงาน'],
+                 ['direct', '② ไม่ต้องลงทะเบียน', 'เช่น เอกสารประชาสัมพันธ์ จดหมายส่วนบุคคล — เสนอผู้เกี่ยวข้องโดยตรง'],
+                 ['return', '③ ไม่ถูกต้อง — ส่งคืน', 'เช่น ส่งผิดหน่วยงาน ไม่มีผู้ลงนาม — ส่งคืนต้นทาง ไม่ลงทะเบียน']]
+                .map(([k, t, d]) => `<label class="mu-kind ${st.kind === k ? 'on' : ''}"><input type="radio" name="inKind" value="${k}"${st.kind === k ? ' checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
+            </div>
+            ${st.kind === 'direct' ? `<div class="mu-f">เสนอถึง (เลือกได้หลายคน)<div class="mu-people">${people.map(u => `<label><input type="checkbox" class="inPerson" value="${escapeHtml(u.id)}"${st.users.indexOf(u.id) !== -1 ? ' checked' : ''}> ${escapeHtml(u.name)} <small>${escapeHtml(MU_ROLE_LABEL[u.role] || '')}</small></label>`).join('') || '<small>ยังไม่มีผู้ใช้อื่นในระบบ</small>'}</div></div>` : ''}
+            ${st.kind === 'return' ? `<label class="mu-f">เหตุผลที่ส่งคืน<select class="input-field" id="inReason">${MU_RETURN_REASONS.concat(['อื่น ๆ']).map(v => `<option${v === st.reason ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
+            ${st.kind !== 'register' || true ? `<label class="mu-f">${st.kind === 'return' ? 'รายละเอียดเพิ่มเติม' : 'หมายเหตุ (ถ้ามี)'}<input class="input-field" id="inNote" value="${escapeHtml(st.note)}" placeholder="${st.kind === 'return' ? 'เช่น ส่งคืนทางไปรษณีย์ / แจ้งต้นทางทางโทรศัพท์แล้ว' : ''}"></label>` : ''}
+          </div>
+          <div class="mu-banner-actions"><button type="button" class="btn btn-primary btn-sm" id="inSubmit">${st.kind === 'register' ? 'ยืนยัน — ลงทะเบียนรับ' : st.kind === 'direct' ? 'ยืนยัน — เสนอโดยตรง' : 'ยืนยัน — ส่งคืนต้นทาง'}</button></div>
+        </div>`;
+        const rerender = () => muRenderIntakeForm(el, doc);
+        el.querySelector('#inUrg').onchange = e => { st.urgency = e.target.value; rerender(); };
+        el.querySelector('#inSec').onchange = e => { st.secrecy = e.target.value; rerender(); };
+        el.querySelectorAll('input[name="inKind"]').forEach(r => r.onchange = () => { st.kind = r.value; rerender(); });
+        el.querySelectorAll('.inPerson').forEach(c => c.onchange = () => { st.users = Array.from(el.querySelectorAll('.inPerson:checked')).map(x => x.value); });
+        const rs = el.querySelector('#inReason'); if (rs) rs.onchange = () => { st.reason = rs.value; };
+        const nt = el.querySelector('#inNote'); if (nt) nt.oninput = () => { st.note = nt.value; };
+        el.querySelector('#inSubmit').onclick = e => muBusy(e.target, async () => {
+          let note = st.note.trim();
+          if (st.kind === 'return') note = st.reason === 'อื่น ๆ' ? note : st.reason + (note ? ' — ' + note : '');
+          if (st.kind === 'return' && !note) { showToast('กรุณาระบุเหตุผลที่ส่งคืน'); return; }
+          if (st.kind === 'direct' && !st.users.length) { showToast('กรุณาเลือกผู้ที่จะเสนอหนังสืออย่างน้อย 1 คน'); return; }
+          doc.urgency = st.urgency; doc.secrecy = st.secrecy;
+          await muFlush();
+          const r = await muApi('classifyDoc', { id: doc.id, intake: st.kind, urgency: st.urgency, secrecy: st.secrecy, note, userIds: st.users });
+          doc._rev = r.rev;
+          Object.assign(s, { stage: r.stage, holderRole: r.holderRole, regNo: r.regNo, rev: r.rev, intake: st.kind, intakeNote: note, urgency: st.urgency, secrecy: st.secrecy,
+            myTurn: r.stage === s.originRole, stageLabel: '' });
+          if (r.regNo) { const rf = ensureRoutingFlow(doc); rf.archiveRegNo = r.regNo; }
+          delete doc._intakeUi;
+          showToast(st.kind === 'register' ? 'ลงทะเบียนรับแล้ว เลขรับ ' + r.regNo : st.kind === 'direct' ? 'เสนอหนังสือโดยตรงแล้ว ระบบแจ้งเตือนผู้รับแล้ว' : 'บันทึกการส่งคืนต้นทางแล้ว');
+          await muRefreshList();
+          muShowPage(muRecommendedPage(getActiveDoc()));
+        });
+      }
+
       // ---------- ตรวจสิทธิ์ปุ่มสายงาน แล้วส่งต่อผ่านเซิร์ฟเวอร์ ----------
       function muRouteCheck(action, doc) {
         const s = doc._srv, me = MU.user;
         if (doc._sample) return '';
         if (!s) return 'หนังสือยังไม่ได้บันทึกขึ้นระบบกลาง กรุณารอสักครู่';
         if (doc._lite) return 'กำลังโหลดหนังสือต้นฉบับจากระบบกลาง กรุณารอสักครู่';
+        if (s.stage === 'intake') return 'กรุณาคัดแยกหนังสือและลงทะเบียนรับก่อน (แถบ "คัดแยกหนังสือ" ด้านบน)';
+        if (s.stage === 'rejected') return 'หนังสือฉบับนี้ส่งคืนต้นทางแล้ว ไม่ได้ลงทะเบียนรับ';
         const need = {
           'complete-1': ['clerk', ['clerk']], 'return-to-1': ['deputy', ['deputy']], 'complete-2': ['deputy', ['deputy']],
           'return-from-3': ['director', ['director']], 'complete-3': ['director', ['director']],
@@ -11129,7 +11247,9 @@
         }
         documents = docs;
         if (initial || !documents.some(d => d.id === activeDocId)) {
-          const mine = documents.find(d => d._srv && d._srv.myTurn);
+          const mineList = documents.filter(d => d._srv && d._srv.myTurn);
+          mineList.sort((a, b) => muUrgRank(b._srv.urgency) - muUrgRank(a._srv.urgency));
+          const mine = mineList[0];
           activeDocId = (mine || documents[0]).id;
         }
         const active = getActiveDoc();
@@ -11520,6 +11640,7 @@
         const me = MU.user, s = doc && doc._srv;
         if (!doc || doc._sample) return 'sec-register';
         if (me.role === 'staff') return 'sec-step1';
+        if (s && (s.stage === 'intake' || s.stage === 'rejected')) return 'sec-step1';
         if (s && s.myTurn && ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1) return 'sec-step5';
         if (s && s.myTurn) return 'sec-step2';
         return 'sec-step1';
@@ -11910,7 +12031,7 @@
       }
 
       // ตัวช่วยตรวจสอบระบบ (อ่านอย่างเดียว)
-      window.SarabanMU = {
+      window.SarabanMU = { detectClass: t => muDetectClass(t),
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),

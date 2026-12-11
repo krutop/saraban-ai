@@ -20,6 +20,8 @@ var ROLES = {
 };
 
 var STAGES = {
+  intake: 'รอคัดแยก/ลงทะเบียนรับ',
+  rejected: 'ส่งคืนหน่วยงานต้นทาง (ไม่ลงทะเบียน)',
   clerk: 'รอธุรการเกษียน',
   deputy: 'รอรองผู้อำนวยการเกษียน',
   director: 'รอผู้อำนวยการเกษียน',
@@ -28,13 +30,19 @@ var STAGES = {
   filed: 'เก็บเข้าแฟ้มแล้ว'
 };
 
+// ตามคู่มือการปฏิบัติงานธุรการโรงเรียน (สพฐ.) และระเบียบงานสารบรรณ
+var URGENCY = ['', 'ด่วน', 'ด่วนมาก', 'ด่วนที่สุด'];
+var SECRECY = ['', 'ปกปิด', 'ลับ', 'ลับมาก', 'ลับที่สุด'];
+var INTAKE = { register: 'ลงทะเบียนรับ', direct: 'ไม่ต้องลงทะเบียน — เสนอผู้เกี่ยวข้องโดยตรง', 'return': 'ไม่ถูกต้อง — ส่งคืนต้นทาง' };
+
 var SHEETS = {
   Users: ['id', 'username', 'salt', 'hash', 'name', 'position', 'role', 'isAdmin', 'email',
           'lineUserId', 'telegramChatId', 'signature', 'active', 'bindCode', 'bindCodeExp', 'createdAt'],
   Docs: ['id', 'regNo', 'receivedAt', 'docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency',
          'dueDate', 'summary', 'fileId', 'fileName', 'fileMime', 'stage', 'holderRole', 'originRole',
          'createdBy', 'createdByName', 'endorse1', 'endorse2', 'endorse3', 'layout', 'assignees',
-         'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted', 'attachments'],
+         'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted', 'attachments',
+         'secrecy', 'intake', 'intakeNote'],
   Notifications: ['id', 'userId', 'docId', 'title', 'message', 'createdAt', 'readAt'],
   Settings: ['key', 'value'],
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
@@ -180,7 +188,7 @@ API.createDoc = function (b, user) {
     regNo: nextRegNo_(),
     receivedAt: now,
     docNo: clean_(f.docNo), docDate: clean_(f.docDate), fromAgency: clean_(f.fromAgency),
-    toWhom: clean_(f.toWhom), subject: clean_(f.subject), urgency: clean_(f.urgency),
+    toWhom: clean_(f.toWhom), subject: clean_(f.subject), urgency: pick_(URGENCY, f.urgency), secrecy: pick_(SECRECY, f.secrecy),
     dueDate: clean_(f.dueDate), summary: clean_(f.summary, 4000),
     fileId: '', fileName: '', fileMime: '',
     stage: user.role, holderRole: user.role, originRole: user.role,
@@ -192,15 +200,80 @@ API.createDoc = function (b, user) {
     d.payloadFileId = savePayload_(d.id, String(b.payload), '');
     d.lite = clean_(b.lite, 48000);
   }
+  // intake = 'pending': รับเข้ามาก่อน ยังไม่ออกเลขรับ — รอธุรการคัดแยก (ลงทะเบียน / เสนอโดยตรง / ส่งคืน)
+  var pending = b.intake === 'pending';
+  if (pending) { d.regNo = ''; d.stage = 'intake'; d.intake = ''; }
+  else d.intake = 'register';
   if (b.file && b.file.base64) {
-    var saved = saveFile_(b.file, d.regNo);
+    var saved = saveFile_(b.file, d.regNo || d.id);
     d.fileId = saved.id; d.fileName = saved.name; d.fileMime = saved.mime;
   }
-  addHistory_(d, user, 'ลงรับหนังสือ ทะเบียนรับเลขที่ ' + d.regNo);
+  addHistory_(d, user, pending ? 'รับหนังสือเข้าระบบ — รอคัดแยก' : 'ลงรับหนังสือ ทะเบียนรับเลขที่ ' + d.regNo);
   insertDoc_(d);
   log_(user, 'create', d.id, d.subject);
   return { id: d.id, regNo: d.regNo, rev: d.rev, stage: d.stage, holderRole: d.holderRole };
 };
+
+/**
+ * คัดแยกหนังสือรับ 3 ทาง ตามขั้นตอนการรับหนังสือ (คู่มือธุรการโรงเรียน สพฐ.)
+ *  register — ลงทะเบียนออกเลขรับ แล้วเข้าสายงานเกษียน
+ *  direct   — ไม่ต้องลงทะเบียน (เช่น เอกสารประชาสัมพันธ์ จดหมายส่วนบุคคล) เสนอผู้เกี่ยวข้องโดยตรง
+ *  return   — ตรวจแล้วไม่ถูกต้อง (ส่งผิดหน่วยงาน ไม่มีผู้ลงนาม) ส่งคืนต้นทาง
+ */
+API.classifyDoc = function (b, user) {
+  var d = getDoc_(b.id);
+  if (d.stage !== 'intake' || !isMyTurn_(user, d)) throw new Error('หนังสือฉบับนี้คัดแยกไปแล้ว หรือไม่ได้อยู่ที่ท่าน');
+  var kind = String(b.intake || '');
+  if (!INTAKE[kind]) throw new Error('กรุณาเลือกวิธีคัดแยกหนังสือ');
+  if (b.urgency !== undefined) d.urgency = pick_(URGENCY, b.urgency);
+  if (b.secrecy !== undefined) d.secrecy = pick_(SECRECY, b.secrecy);
+  var note = clean_(b.note, 1000);
+  var cls = classLabel_(d);
+  if (kind === 'return' && !note) throw new Error('กรุณาระบุเหตุผลที่ส่งคืน เช่น ส่งผิดหน่วยงาน หรือไม่มีผู้ลงนาม');
+  var ids = [], byId = {};
+  if (kind === 'direct') {
+    readAll_('Users').filter(function (u) { return isTrue_(u.active); }).forEach(function (u) { byId[u.id] = u; });
+    ids = (b.userIds || []).map(String).filter(function (id) { return byId[id]; });
+    if (!ids.length) throw new Error('กรุณาเลือกผู้ที่จะเสนอหนังสือโดยตรงอย่างน้อย 1 คน');
+  }
+  d.intake = kind; d.intakeNote = note;
+  if (kind === 'register') {
+    d.regNo = nextRegNo_();
+    d.stage = d.originRole; d.holderRole = d.originRole;
+    addHistory_(d, user, 'ลงทะเบียนรับ เลขที่ ' + d.regNo + (cls ? ' (' + cls + ')' : ''));
+    saveDoc_(d);
+    log_(user, 'classify', d.id, 'register ' + d.regNo);
+    return { stage: d.stage, holderRole: d.holderRole, regNo: d.regNo, rev: d.rev };
+  }
+  if (kind === 'return') {
+    d.stage = 'rejected';
+    addHistory_(d, user, 'ตรวจแล้วไม่ถูกต้อง ส่งคืนต้นทาง — ' + note);
+    saveDoc_(d);
+    log_(user, 'classify', d.id, 'return ' + note);
+    return { stage: d.stage, holderRole: d.holderRole, regNo: '', rev: d.rev };
+  }
+  d.assignees = ids.map(function (id) {
+    return { userId: id, name: byId[id].name, position: byId[id].position, notifiedAt: nowIso_(), ackAt: '' };
+  });
+  d.stage = 'distributed';
+  addHistory_(d, user, 'ไม่ต้องลงทะเบียน — เสนอผู้เกี่ยวข้องโดยตรง ' + ids.length + ' คน' + (note ? ' — ' + note : ''));
+  saveDoc_(d);
+  var body = 'เรื่อง ' + d.subject + '\nจาก ' + (d.fromAgency || '-') + (note ? '\nหมายเหตุ: ' + note : '') +
+    '\n(หนังสือนี้ไม่ต้องลงทะเบียนรับ — เสนอท่านโดยตรง) กรุณาเข้าระบบเพื่อกดรับทราบ';
+  var sent = notifyUsers_(ids, 'เสนอหนังสือโดยตรง: ' + d.subject, body, d.id);
+  log_(user, 'classify', d.id, 'direct ' + ids.join(','));
+  return { stage: d.stage, holderRole: d.holderRole, regNo: '', rev: d.rev, notified: sent };
+};
+
+/** ชั้นความเร็ว/ชั้นความลับของหนังสือ เช่น "ด่วนที่สุด · ชั้นความลับ: ลับ" */
+function classLabel_(d) {
+  return [d.urgency, d.secrecy ? 'ชั้นความลับ: ' + d.secrecy : ''].filter(String).join(' · ');
+}
+
+function pick_(list, v) {
+  v = String(v || '').trim();
+  return list.indexOf(v) === -1 ? '' : v;
+}
 
 API.updateDoc = function (b, user) {
   var d = getDoc_(b.id);
@@ -208,9 +281,11 @@ API.updateDoc = function (b, user) {
     throw new Error('แก้ไขข้อมูลได้เฉพาะผู้ที่หนังสืออยู่ในมือ');
   }
   var f = b.fields || {};
-  ['docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency', 'dueDate'].forEach(function (k) {
+  ['docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'dueDate'].forEach(function (k) {
     if (f[k] !== undefined) d[k] = clean_(f[k]);
   });
+  if (f.urgency !== undefined) d.urgency = pick_(URGENCY, f.urgency);
+  if (f.secrecy !== undefined) d.secrecy = pick_(SECRECY, f.secrecy);
   if (f.summary !== undefined) d.summary = clean_(f.summary, 4000);
   addHistory_(d, user, 'แก้ไขรายละเอียดหนังสือ');
   saveDoc_(d);
@@ -438,16 +513,18 @@ API.saveDocState = function (b, user) {
   if (b.payload) d.payloadFileId = savePayload_(d.id, String(b.payload), d.payloadFileId);
   if (b.lite !== undefined) d.lite = clean_(b.lite, 48000);
   var f = b.fields || {};
-  ['docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'urgency', 'dueDate'].forEach(function (k) {
+  ['docNo', 'docDate', 'fromAgency', 'toWhom', 'subject', 'dueDate'].forEach(function (k) {
     if (f[k] !== undefined) d[k] = clean_(f[k]);
   });
+  if (f.urgency !== undefined) d.urgency = pick_(URGENCY, f.urgency);
+  if (f.secrecy !== undefined) d.secrecy = pick_(SECRECY, f.secrecy);
   saveDoc_(d);
   return { rev: d.rev };
 };
 
 API.deleteDoc = function (b, user) {
   var d = getDoc_(b.id);
-  var own = d.createdBy === user.id && d.stage === d.originRole && !d.endorse1 && !d.endorse2 && !d.endorse3;
+  var own = d.createdBy === user.id && (d.stage === d.originRole || d.stage === 'intake') && !d.endorse1 && !d.endorse2 && !d.endorse3;
   if (!isTrue_(user.isAdmin) && !own) throw new Error('ลบได้เฉพาะผู้ดูแลระบบ หรือผู้ลงรับก่อนเกษียนส่งต่อ');
   var row = findRow_('Docs', 'id', d.id);
   row.obj.deleted = true;
@@ -671,7 +748,7 @@ function isMyTurn_(user, d) {
   if (user.role === 'staff') {
     return (d.assignees || []).some(function (a) { return a.userId === user.id && !a.ackAt; });
   }
-  if (d.stage === 'filed') return false;
+  if (d.stage === 'filed' || d.stage === 'rejected') return false;
   if (d.holderRole === 'director' && isActingDirector_(user)) return true;
   return d.holderRole === user.role;
 }
@@ -701,16 +778,19 @@ function holderUsers_(role) {
 }
 
 function canView_(user, d) {
-  if (isTrue_(user.isAdmin)) return true;
+  // หนังสือชั้นความลับ: เปิดได้เฉพาะผู้อยู่ในสายงานหรือผู้ได้รับมอบ — สิทธิ์ผู้ดูแลระบบไม่ครอบคลุม
+  if (isTrue_(user.isAdmin) && !d.secrecy) return true;
   var involved = (d.assignees || []).some(function (a) { return a.userId === user.id; });
   if (involved) return true;
   switch (user.role) {
     case 'clerk':
       return true; // ธุรการดูแลทะเบียนหนังสือรับทั้งหมด
     case 'deputy':
+      if (d.stage === 'intake' || d.stage === 'rejected') return d.originRole === 'deputy';
       if (isActingDirector_(user) && (d.stage === 'director' || !!d.endorse3)) return true;
       return d.originRole === 'deputy' || !!d.endorse2 || d.holderRole === 'deputy';
     case 'director':
+      if (d.stage === 'intake' || d.stage === 'rejected') return false;
       return d.stage === 'director' || !!d.endorse3;
     default:
       return false;
@@ -739,9 +819,10 @@ function docSummary_(d, user) {
   return {
     id: d.id, regNo: d.regNo, receivedAt: d.receivedAt, docNo: d.docNo, docDate: d.docDate,
     fromAgency: d.fromAgency, toWhom: d.toWhom, subject: d.subject, urgency: d.urgency, dueDate: d.dueDate,
+    secrecy: d.secrecy || '', intake: d.intake || '', intakeNote: d.intakeNote || '',
     fileName: d.fileName, fileMime: d.fileMime, hasFile: !!d.fileId,
     stage: d.stage, stageLabel: STAGES[d.stage] || d.stage, holderRole: d.holderRole,
-    holderLabel: d.stage === 'distributed' || d.stage === 'filed' ? '' : ROLES[d.holderRole],
+    holderLabel: d.stage === 'distributed' || d.stage === 'filed' || d.stage === 'rejected' ? '' : ROLES[d.holderRole],
     originRole: d.originRole, createdByName: d.createdByName, updatedAt: d.updatedAt,
     myTurn: isMyTurn_(user, d), assigneeCount: (d.assignees || []).length, ackCount: ack, rev: Number(d.rev) || 0,
     attachmentCount: (d.attachments || []).length,
@@ -758,6 +839,15 @@ function notifyUsers_(userIds, title, message, docId) {
   var link = s.appUrl ? s.appUrl + (docId ? (s.appUrl.indexOf('?') === -1 ? '?' : '&') + 'doc=' + docId : '') : '';
   var report = [];
   var seen = {};
+  var doc = null;
+  if (docId) { try { doc = getDoc_(docId); } catch (e) { doc = null; } }
+  if (doc && doc.urgency && title.indexOf('[' + doc.urgency + ']') !== 0) title = '[' + doc.urgency + '] ' + title;
+  // หนังสือชั้นความลับ: อีเมล/LINE/Telegram ไม่ส่งเนื้อหา แจ้งให้เข้าระบบเปิดอ่านเท่านั้น
+  var extTitle = title, extMessage = message;
+  if (doc && doc.secrecy) {
+    extTitle = (doc.urgency ? '[' + doc.urgency + '] ' : '') + 'มีหนังสือชั้นความลับ (' + doc.secrecy + ') ถึงท่าน';
+    extMessage = (doc.regNo ? 'ทะเบียนรับ ' + doc.regNo + '\n' : '') + 'เนื้อหาเปิดอ่านได้เฉพาะในระบบสารบรรณ กรุณาเข้าระบบด้วยบัญชีของท่าน';
+  }
   userIds.forEach(function (id) {
     if (seen[id]) return;
     seen[id] = 1;
@@ -768,13 +858,13 @@ function notifyUsers_(userIds, title, message, docId) {
       id: 'N' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), userId: id, docId: docId || '',
       title: title, message: message, createdAt: nowIso_(), readAt: ''
     });
-    var text = title + '\n' + message + (link ? '\n' + link : '');
+    var text = extTitle + '\n' + extMessage + (link ? '\n' + link : '');
     if (s.emailEnabled === 'true' && u.email) {
       try {
         MailApp.sendEmail({
           to: u.email,
-          subject: '[ระบบสารบรรณ' + (s.schoolName ? ' ' + s.schoolName : '') + '] ' + title,
-          body: message + (link ? '\n\nเปิดระบบ: ' + link : ''),
+          subject: '[ระบบสารบรรณ' + (s.schoolName ? ' ' + s.schoolName : '') + '] ' + extTitle,
+          body: extMessage + (link ? '\n\nเปิดระบบ: ' + link : ''),
           name: 'ระบบสารบรรณ' + (s.schoolName ? ' ' + s.schoolName : '')
         });
         r.email = 'ok';
