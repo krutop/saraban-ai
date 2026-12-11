@@ -2219,6 +2219,37 @@
     .mu-pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 12px; background: #eef4ff; color: var(--brand, #1e3a8a); margin-top: 3px; }
     .mu-pill.turn { background: #fff1c2; color: #8a5a00; }
     .mu-pill.warn { background: #fde7d9; color: #9a3d00; }
+    body.mu-role-staff .mu-extra-pill, body.mu-role-staff .mu-extra-page { display: none !important; }
+    body.mu-on-extra #muDocBanner, body.mu-on-extra #muYearWarn { display: none; }
+    .mu-folder-bar { display: flex; justify-content: space-between; margin-bottom: 12px; }
+    .mu-folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .mu-folder { border: 1.5px solid #e2e8f0; border-top: 6px solid #94a3b8; border-radius: 10px; padding: 10px; background: #f8fafc; min-height: 120px; }
+    .mu-folder.urgent { border-top-color: #dc2626; background: #fff5f5; } .mu-folder.know { border-top-color: #16a34a; }
+    .mu-folder.order { border-top-color: #ea580c; } .mu-folder.consider { border-top-color: #9f1239; }
+    .mu-folder-head { display: flex; justify-content: space-between; align-items: center; }
+    .mu-folder-count { background: #1e293b; color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 700; }
+    .mu-folder.urgent .mu-folder-count { background: #dc2626; }
+    .mu-folder-hint { font-size: 11.5px; color: #64748b; margin: 2px 0 8px; }
+    .mu-folder-item { display: block; width: 100%; text-align: left; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 7px 9px; margin-bottom: 6px; cursor: pointer; font: inherit; }
+    .mu-folder-item:hover { border-color: #2563eb; } .mu-folder-item.turn { border-left: 4px solid #f59e0b; }
+    .mu-folder-item .t { font-weight: 600; font-size: 13.5px; } .mu-folder-item .m { font-size: 11.8px; color: #64748b; }
+    .mu-folder-empty { font-size: 12px; color: #94a3b8; text-align: center; padding: 14px 0; }
+    .mu-reg-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .mu-reg-tab { border: 1.5px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+    .mu-reg-tab.on { background: #0369a1; color: #fff; border-color: #0369a1; }
+    .mu-reg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .mu-reg-bar label { display: flex; gap: 6px; align-items: center; font-size: 13px; } .mu-reg-bar select { width: auto; }
+    .mu-reg-wrap { overflow-x: auto; }
+    .mu-reg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .mu-reg-table th, .mu-reg-table td { border: 1px solid #e2e8f0; padding: 6px 8px; vertical-align: top; text-align: left; }
+    .mu-reg-table th { background: #f1f5f9; white-space: nowrap; }
+    .mu-reg-table tr[data-open] { cursor: pointer; } .mu-reg-table tr[data-open]:hover td { background: #f0f9ff; }
+    .mu-reg-table tr.cancelled td { color: #94a3b8; text-decoration: line-through; } .mu-reg-table tr.cancelled td:nth-last-child(2) { text-decoration: none; color: #b91c1c; }
+    .mu-reg-table td.act { white-space: nowrap; }
+    .mu-reg-form { border: 1.5px solid #bae6fd; background: #f0f9ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .mu-reg-form .mu-f { display: block; font-size: 12.5px; font-weight: 600; } .mu-reg-form .input-field { margin-top: 3px; width: 100%; }
+    .mu-lt-issue { display: flex; gap: 6px; margin-top: 6px; } .mu-lt-issue select { width: auto; flex: 1; }
+    .mu-pt-sel { font: inherit; font-size: 12.5px; padding: 1px 4px; border-radius: 6px; border: 1px solid #94a3b8; }
     .mu-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin: 2px 4px 0 0; border: 1.5px solid; vertical-align: middle; }
     .mu-chip.urg { color: #b91c1c; border-color: #dc2626; background: #fff; }
     .mu-chip.urg3 { color: #fff; background: #dc2626; }
@@ -10544,6 +10575,7 @@
         const f = { docNo: doc.docNo, docDate: doc.docDate, fromAgency: doc.sender, subject: doc.subject, dueDate: doc.mainDueDate, toWhom: doc.toWhom || '' };
         if (doc.urgency !== undefined) f.urgency = doc.urgency || '';
         if (doc.secrecy !== undefined) f.secrecy = doc.secrecy || '';
+        if (doc.presentType !== undefined) f.presentType = doc.presentType || '';
         return f;
       }
 
@@ -10584,6 +10616,7 @@
         doc._srv = s;
         if (s.urgency !== undefined) doc.urgency = s.urgency || '';
         if (s.secrecy !== undefined) doc.secrecy = s.secrecy || '';
+        if (s.presentType !== undefined) doc.presentType = s.presentType || '';
         doc._rev = Number(s.rev) || 0;
         muReconcileStage(doc);
       }
@@ -10889,6 +10922,7 @@
         muSetupCollapsible();
         muApplySections();
         muUpdateHeader();
+        muWireLetterNumber();
       }
 
       // ---------- แถบสถานะเหนือส่วนที่ 1 ----------
@@ -10903,6 +10937,10 @@
         if (s.stage === 'intake' && s.myTurn) { muRenderIntakeForm(el, doc); return; }
         let action = '';
         if (s.stage === 'rejected') action = `<div class="mu-hint">เหตุผลที่ส่งคืน: ${escapeHtml(s.intakeNote || '-')} — ไม่ออกเลขทะเบียนรับ</div>`;
+        const ptEdit = s.myTurn && ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1 && me.role !== 'staff';
+        const ptHtml = ['clerk', 'deputy', 'director'].indexOf(s.stage) !== -1
+          ? (ptEdit ? ` · แฟ้ม <select id="muPtSel" class="mu-pt-sel">${MU_PRESENT.map(v => `<option${v === s.presentType ? ' selected' : ''}>${v}</option>`).join('')}${s.presentType ? '' : '<option selected value="">— ระบุประเภทเรื่อง —</option>'}</select>` : (s.presentType ? ` · <span class="mu-pill">${escapeHtml(s.presentType)}</span>` : ''))
+          : '';
         if (me.role === 'staff') {
           const mine = s.myAck !== undefined && (doc.assignedStaff || []).some(a => muUserByName(a.name) && muUserByName(a.name).id === me.id);
           action = s.myTurn
@@ -10916,8 +10954,10 @@
           action = `${goLabel ? `<button type="button" class="btn btn-primary btn-sm" id="muGoStep5">${goLabel}</button>` : ''}<div class="mu-hint">${escapeHtml(hint)}</div>`;
         }
         el.innerHTML = `<div class="mu-banner ${s.myTurn ? 'turn' : ''}">
-          <div><div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')} ${muClassChips(doc, s)}</div><strong>${escapeHtml(muRegLabel(s))}</strong> · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
+          <div><div class="mu-doc-title">📄 ${escapeHtml(doc.subject || '')} ${muClassChips(doc, s)}</div><strong>${escapeHtml(muRegLabel(s))}</strong>${ptHtml} · ${escapeHtml(s.stageLabel || '')}${s.holderLabel ? ' · หนังสืออยู่ที่ <strong>' + escapeHtml(s.holderLabel) + '</strong>' : ''}${s.assigneeCount ? ` · รับทราบ ${s.ackCount}/${s.assigneeCount} คน` : ''}</div>
           <div class="mu-banner-actions">${action}</div></div>`;
+        const ptSel = document.getElementById('muPtSel');
+        if (ptSel) ptSel.onchange = () => { if (!ptSel.value) return; doc.presentType = ptSel.value; s.presentType = ptSel.value; scheduleSave(); showToast('ย้ายเข้าแฟ้ม' + ptSel.value + 'แล้ว'); };
         const ack = document.getElementById('muAckBtn');
         if (ack) ack.onclick = async () => {
           ack.disabled = true;
@@ -10937,7 +10977,7 @@
       function muRenderIntakeForm(el, doc) {
         const s = doc._srv;
         const det = doc._detected || muDetectClass(doc.rawText || getDocText(doc));
-        const st = doc._intakeUi || (doc._intakeUi = { kind: 'register', urgency: doc.urgency || '', secrecy: doc.secrecy || '', note: '', reason: MU_RETURN_REASONS[0], users: [] });
+        const st = doc._intakeUi || (doc._intakeUi = { kind: 'register', urgency: doc.urgency || '', secrecy: doc.secrecy || '', note: '', reason: MU_RETURN_REASONS[0], users: [], presentType: doc.presentType || muSuggestPresentType(doc) });
         const people = (MU.directory || []).filter(u => u.id !== MU.user.id);
         const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${v}</option>`).join('');
         const detNote = [det.urgency ? `"${det.urgency}"` : '', det.secrecy ? `"${det.secrecy}"` : ''].filter(Boolean).join(' และ ');
@@ -10948,6 +10988,7 @@
             <div class="mu-intake-grid">
               <label class="mu-f">ชั้นความเร็ว<select class="input-field" id="inUrg">${opt(MU_URGENCY, st.urgency, 'ปกติ (ไม่ระบุ)')}</select></label>
               <label class="mu-f">ชั้นความลับ<select class="input-field" id="inSec">${opt(MU_SECRECY, st.secrecy, 'ไม่มีชั้นความลับ')}</select></label>
+              ${st.kind === 'register' ? `<label class="mu-f">ประเภทเรื่องเสนอ (แฟ้มเสนอ)<select class="input-field" id="inPt">${MU_PRESENT.map(v => `<option${v === st.presentType ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
             </div>
             ${detNote ? `<div class="mu-hint">🔎 ระบบพบคำว่า ${escapeHtml(detNote)} ที่หัวหนังสือ — ตรวจกับต้นฉบับอีกครั้ง</div>` : '<div class="mu-hint">ระบบไม่พบชั้นความเร็ว/ชั้นความลับที่หัวหนังสือ — ตรวจกับต้นฉบับแล้วเลือกเองถ้ามี</div>'}
             ${st.secrecy ? '<div class="mu-hint">🔒 หนังสือชั้นความลับ: เปิดได้เฉพาะผู้อยู่ในสายงานและผู้ได้รับมอบ การแจ้งเตือนทางอีเมล/LINE/Telegram จะไม่ส่งชื่อเรื่องและเนื้อหา</div>' : ''}
@@ -10966,6 +11007,7 @@
         const rerender = () => muRenderIntakeForm(el, doc);
         el.querySelector('#inUrg').onchange = e => { st.urgency = e.target.value; rerender(); };
         el.querySelector('#inSec').onchange = e => { st.secrecy = e.target.value; rerender(); };
+        const pt = el.querySelector('#inPt'); if (pt) pt.onchange = () => { st.presentType = pt.value; };
         el.querySelectorAll('input[name="inKind"]').forEach(r => r.onchange = () => { st.kind = r.value; rerender(); });
         el.querySelectorAll('.inPerson').forEach(c => c.onchange = () => { st.users = Array.from(el.querySelectorAll('.inPerson:checked')).map(x => x.value); });
         const rs = el.querySelector('#inReason'); if (rs) rs.onchange = () => { st.reason = rs.value; };
@@ -10976,10 +11018,11 @@
           if (st.kind === 'return' && !note) { showToast('กรุณาระบุเหตุผลที่ส่งคืน'); return; }
           if (st.kind === 'direct' && !st.users.length) { showToast('กรุณาเลือกผู้ที่จะเสนอหนังสืออย่างน้อย 1 คน'); return; }
           doc.urgency = st.urgency; doc.secrecy = st.secrecy;
+          if (st.kind === 'register') doc.presentType = st.presentType;
           await muFlush();
-          const r = await muApi('classifyDoc', { id: doc.id, intake: st.kind, urgency: st.urgency, secrecy: st.secrecy, note, userIds: st.users });
+          const r = await muApi('classifyDoc', { id: doc.id, intake: st.kind, urgency: st.urgency, secrecy: st.secrecy, presentType: st.kind === 'register' ? st.presentType : '', note, userIds: st.users });
           doc._rev = r.rev;
-          Object.assign(s, { stage: r.stage, holderRole: r.holderRole, regNo: r.regNo, rev: r.rev, intake: st.kind, intakeNote: note, urgency: st.urgency, secrecy: st.secrecy,
+          Object.assign(s, { stage: r.stage, holderRole: r.holderRole, regNo: r.regNo, rev: r.rev, intake: st.kind, intakeNote: note, urgency: st.urgency, secrecy: st.secrecy, presentType: st.kind === 'register' ? st.presentType : '',
             myTurn: r.stage === s.originRole, stageLabel: '' });
           if (r.regNo) { const rf = ensureRoutingFlow(doc); rf.archiveRegNo = r.regNo; }
           delete doc._intakeUi;
@@ -12300,6 +12343,9 @@
             <label class="mu-chk"><input type="checkbox" id="stDep" ${s.hasDeputy !== 'false' ? 'checked' : ''}> โรงเรียนมีรองผู้อำนวยการ (หนังสือผ่านรอง ผอ. ก่อนถึง ผอ. และส่งกลับรอง ผอ. หลัง ผอ. สั่งการ)</label>
             <label class="mu-f">URL หน้าเว็บ (ใช้ทำลิงก์ในข้อความแจ้งเตือน)<input class="input-field" id="stUrl" value="${escapeHtml(s.appUrl || location.origin + location.pathname)}"></label>
             ${s.driveFolderUrl ? `<p class="mu-small">ไฟล์หนังสือเก็บที่ <a href="${escapeHtml(s.driveFolderUrl)}" target="_blank" rel="noopener">โฟลเดอร์ Google Drive</a></p>` : ''}
+            <h4>ทะเบียนหนังสือส่ง / คำสั่ง</h4>
+            <label class="mu-f">รหัสหนังสือของโรงเรียน (รหัสตัวพยัญชนะและเลขประจำของส่วนราชการ ใช้ในช่อง "ที่")<input class="input-field" id="stCode" value="${escapeHtml(s.docCode || '')}" placeholder="เช่น ศธ 04xxx.xxx — ใช้ตามที่ต้นสังกัดกำหนด"></label>
+            <label class="mu-f">ส่วนราชการที่ออกหนังสือ/คำสั่ง (ช่อง "จาก" ในทะเบียน)<input class="input-field" id="stIssuer" value="${escapeHtml(s.orderIssuer || '')}" placeholder="เช่น โรงเรียน..."></label>
             <h4>อีเมล</h4><label class="mu-chk"><input type="checkbox" id="stEmail" ${s.emailEnabled === 'true' ? 'checked' : ''}> ส่งอีเมลแจ้งเตือน (Gmail ส่งได้ประมาณ 100 ฉบับ/วัน)</label>
             <h4>LINE Official Account</h4>
             <p class="mu-small">เปิด Messaging API ของ LINE OA แล้ววาง Channel access token · ตั้ง Webhook URL เป็น URL Web App (/exec) และเปิด Use webhook</p>
@@ -12312,13 +12358,279 @@
             <button type="button" class="btn btn-primary btn-sm" id="stSave">บันทึกการตั้งค่า</button>`;
           const $m = q => body.querySelector(q);
           $m('#stSave').onclick = e => muBusy(e.target, async () => {
-            await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value } });
+            await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value, docCode: $m('#stCode').value, orderIssuer: $m('#stIssuer').value } });
+            if (MU.reg) MU.reg.data = null;
             const me = await muApi('me'); MU.settings = me.settings;
             document.body.classList.toggle('mu-no-deputy', !MU.settings.hasDeputy);
             muApplyPersonnelFromDirectory(); muRenderAllOrig();
             m.remove(); showToast('บันทึกการตั้งค่าแล้ว');
           });
         } catch (err) { body.innerHTML = `<div class="mu-error">${escapeHtml(err.message)}</div>`; }
+      }
+
+      // ======================= แฟ้มเสนอ (แยกประเภทเรื่อง) =======================
+      const MU_PRESENT = ['เพื่อทราบ', 'เพื่อสั่งการ', 'เพื่อพิจารณา'];
+      // เดาประเภทเรื่องเสนอจากเนื้อหา — ธุรการตรวจและเปลี่ยนได้ก่อนยืนยัน
+      function muSuggestPresentType(doc) {
+        const t = [doc.subject, (doc.summaryActions || []).join(' '), String(doc.rawText || '').slice(0, 2500)].join(' ');
+        if (/ขออนุมัติ|ขอความเห็นชอบ|ขออนุญาต|ขอความอนุเคราะห์|ขอรับการสนับสนุน|โปรดพิจารณา|เพื่อพิจารณา/.test(t)) return 'เพื่อพิจารณา';
+        if (/ขอให้|ให้โรงเรียน|ดำเนินการ|รายงานผล|จัดส่ง|ส่ง.{0,30}ภายใน|ขอเชิญ|เข้าร่วม|แต่งตั้ง|มอบหมาย|กรอกข้อมูล/.test(t)) return 'เพื่อสั่งการ';
+        return 'เพื่อทราบ';
+      }
+
+      const MU_EXTRA_PAGES = [
+        { id: 'sec-folders', icon: '📁', label: 'แฟ้มเสนอ', color: '#be123c', title: 'แฟ้มเสนอผู้บริหาร', sub: 'แยกแฟ้มตามคู่มือการปฏิบัติงานธุรการโรงเรียน (สพฐ.): เรื่องด่วนแยกแฟ้มและเสนอก่อน · เรื่องเพื่อทราบ (ลงชื่อรับทราบ) ไว้หน้า · เรื่องที่ต้องพิจารณาไว้หลัง' },
+        { id: 'sec-registers', icon: '📒', label: 'ทะเบียนรับ-ส่ง/คำสั่ง', color: '#0369a1', title: 'ทะเบียนหนังสือรับ · หนังสือส่ง · หนังสือเวียน · คำสั่ง', sub: 'เลขทะเบียนเรียงต่อเนื่องตลอดปีปฏิทิน เลขที่ยกเลิกแล้วไม่นำกลับมาใช้ซ้ำ · พิมพ์ทะเบียนหรือส่งออกเป็นไฟล์ Excel ได้' }
+      ];
+      function muEnsureExtraPages() {
+        const nav = document.querySelector('.step-nav-inner');
+        const after = document.getElementById('sec-step6');
+        if (!nav || !after) return;
+        let anchor = after;
+        MU_EXTRA_PAGES.forEach(pg => {
+          if (MU_SECTIONS.indexOf(pg.id) === -1) MU_SECTIONS.push(pg.id);
+          if (!document.getElementById(pg.id)) {
+            const sec = document.createElement('section');
+            sec.className = 'card mu-extra-page'; sec.id = pg.id;
+            sec.innerHTML = `<div class="card-header"><div class="card-header-left"><div class="section-badge" style="background:${pg.color}">${pg.icon}</div><div><h2 class="card-title">${pg.title}</h2><p class="card-subtitle">${pg.sub}</p></div></div></div><div class="card-body" id="${pg.id}-body"></div>`;
+            anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+          }
+          anchor = document.getElementById(pg.id);
+          if (!nav.querySelector(`[data-scroll-to="${pg.id}"]`)) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'step-pill mu-extra-pill'; b.setAttribute('data-scroll-to', pg.id);
+            b.style.setProperty('--tab', pg.color);
+            b.innerHTML = `<span class="step-num">${pg.icon}</span> ${pg.label}`;
+            b.dataset.muTab = '1';
+            b.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); muShowPage(pg.id); }, true);
+            nav.appendChild(b);
+          }
+        });
+      }
+
+      const muOrigApplySections = muApplySections;
+      muApplySections = function () {
+        if (MU.user) muEnsureExtraPages();
+        muOrigApplySections.apply(this, arguments);
+        if (!MU.user) return;
+        document.body.classList.toggle('mu-on-extra', MU.page === 'sec-folders' || MU.page === 'sec-registers');
+        const fp = document.querySelector('.step-pill[data-scroll-to="sec-folders"]');
+        if (fp) {
+          const n = muFolderDocs('mine').length;
+          let bd = fp.querySelector('.mu-tab-badge');
+          if (n) { if (!bd) { bd = document.createElement('span'); bd.className = 'mu-tab-badge'; fp.appendChild(bd); } bd.textContent = String(n); }
+          else if (bd) bd.remove();
+        }
+        if (MU.page === 'sec-folders') muRenderFolders();
+        if (MU.page === 'sec-registers') muRenderRegisters();
+      };
+
+      function muFolderDocs(mode) {
+        return documents.filter(d => {
+          const s = d._srv;
+          if (!s || d._sample || ['clerk', 'deputy', 'director'].indexOf(s.stage) === -1) return false;
+          return mode === 'mine' ? s.myTurn : true;
+        });
+      }
+
+      function muRenderFolders() {
+        const body = document.getElementById('sec-folders-body'); if (!body) return;
+        const me = MU.user;
+        if (!MU.folderMode) MU.folderMode = (me.role === 'deputy' || me.role === 'director') ? 'mine' : 'all';
+        const list = muFolderDocs(MU.folderMode);
+        const groups = [
+          { key: 'urgent', title: '🔴 แฟ้มเรื่องด่วน', hint: 'เสนอทันที', cls: 'urgent', items: list.filter(d => d._srv.urgency) },
+          { key: 'เพื่อทราบ', title: '📗 แฟ้มเพื่อทราบ', hint: 'ลงชื่อรับทราบ', cls: 'know', items: [] },
+          { key: 'เพื่อสั่งการ', title: '📙 แฟ้มเพื่อสั่งการ', hint: 'มอบหมาย/สั่งการ', cls: 'order', items: [] },
+          { key: 'เพื่อพิจารณา', title: '📕 แฟ้มเพื่อพิจารณา', hint: 'ต้องพิจารณา ตัดสินใจ', cls: 'consider', items: [] }
+        ];
+        const unset = [];
+        list.filter(d => !d._srv.urgency).forEach(d => {
+          const g = groups.find(x => x.key === (d._srv.presentType || d.presentType));
+          (g ? g.items : unset).push(d);
+        });
+        if (unset.length) groups.push({ key: '', title: '📄 ยังไม่ระบุประเภทเรื่อง', hint: 'ผู้ถือหนังสือเลือกประเภทได้ที่แถบด้านบนของหนังสือ', cls: 'unset', items: unset });
+        groups.forEach(g => g.items.sort((a, b) => muUrgRank(b._srv.urgency) - muUrgRank(a._srv.urgency) || String(a._srv.receivedAt || '').localeCompare(String(b._srv.receivedAt || ''))));
+        const where = s => s.myTurn ? (me.role === 'staff' ? '' : '● รอท่าน') : `อยู่ที่ ${MU_ROLE_LABEL[s.holderRole] || '-'}`;
+        body.innerHTML = `
+          <div class="mu-folder-bar">
+            <div class="filter-group"><button type="button" class="filter-btn ${MU.folderMode === 'mine' ? 'active' : ''}" data-fmode="mine">รอท่านพิจารณา (${muFolderDocs('mine').length})</button><button type="button" class="filter-btn ${MU.folderMode === 'all' ? 'active' : ''}" data-fmode="all">ทุกเรื่องที่อยู่ระหว่างเสนอ (${muFolderDocs('all').length})</button></div>
+          </div>
+          <div class="mu-folders">${groups.map(g => `
+            <div class="mu-folder ${g.cls}"><div class="mu-folder-head"><strong>${g.title}</strong><span class="mu-folder-count">${g.items.length}</span></div><div class="mu-folder-hint">${g.hint}</div>
+              ${g.items.length ? g.items.map(d => { const s = d._srv; return `<button type="button" class="mu-folder-item ${s.myTurn ? 'turn' : ''}" data-open="${escapeHtml(d.id)}">
+                <div class="t">${muClassChips(d, s)}${g.key === 'urgent' && s.presentType ? `<span class="mu-pill">${escapeHtml(s.presentType)}</span> ` : ''}${escapeHtml(d.subject || s.subject || '')}</div>
+                <div class="m">${escapeHtml(muRegLabel(s))}${s.fromAgency ? ' · จาก ' + escapeHtml(s.fromAgency) : ''}</div>
+                <div class="m">${escapeHtml(where(s))}${s.dueDate && !/ไม่ระบุ/.test(s.dueDate) ? ' · กำหนด ' + escapeHtml(s.dueDate) : ''}</div></button>`; }).join('') : '<div class="mu-folder-empty">ไม่มีเรื่องในแฟ้ม</div>'}
+            </div>`).join('')}</div>`;
+        body.querySelectorAll('[data-fmode]').forEach(b => b.onclick = () => { MU.folderMode = b.dataset.fmode; muRenderFolders(); });
+        body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => muSelectDoc(b.dataset.open, true));
+      }
+
+      // ======================= ทะเบียนรับ / ส่ง / เวียน / คำสั่ง =======================
+      const MU_REG_TABS = [['recv', 'ทะเบียนหนังสือรับ'], ['send', 'ทะเบียนหนังสือส่ง'], ['circular', 'ทะเบียนหนังสือเวียน (ว)'], ['order', 'ทะเบียนคำสั่ง']];
+      function muThisYear() { return new Date().getFullYear() + 543; }
+      function muCanRegister() { return MU.user && (MU.user.isAdmin || ['clerk', 'deputy', 'director'].indexOf(MU.user.role) !== -1); }
+
+      async function muLoadOutgoing(force) {
+        MU.reg = MU.reg || { tab: 'recv', year: muThisYear(), data: null };
+        if (MU.reg.data && MU.reg.data.year === MU.reg.year && !force) return MU.reg.data;
+        if (MU.reg.loading) return null;
+        MU.reg.loading = true;
+        try { MU.reg.data = await muApi('listOutgoing', { year: MU.reg.year }); }
+        catch (err) { MU.reg.error = err.message; }
+        finally { MU.reg.loading = false; }
+        return MU.reg.data;
+      }
+
+      function muRegRows(tab) {
+        const R = MU.reg, school = (MU.settings && MU.settings.schoolName) || '';
+        if (tab === 'recv') {
+          return documents.filter(d => d._srv && d._srv.regNo && Number(String(d._srv.regNo).split('/')[1]) === R.year)
+            .sort((a, b) => Number(String(a._srv.regNo).split('/')[0]) - Number(String(b._srv.regNo).split('/')[0]))
+            .map(d => { const s = d._srv; return { id: d.id, cells: [s.regNo, s.docNo || d.docNo || '-', s.docDate || d.docDate || '-', s.fromAgency || '-', s.toWhom || 'ผู้อำนวยการโรงเรียน', (s.secrecy ? '🔒 ' : '') + (s.subject || d.subject || ''), s.stageLabel || '', [s.urgency, s.secrecy ? 'ชั้นความลับ ' + s.secrecy : '', s.presentType, muTime(s.receivedAt)].filter(Boolean).join(' · ')] }; });
+        }
+        const rows = ((R.data && R.data.rows) || []).filter(r => r.kind === tab);
+        const from = (R.data && R.data.orderIssuer) || school;
+        return rows.map(r => ({ id: r.id, row: r, cancelled: r.cancelled, cells: tab === 'order'
+          ? [r.seq, r.number, r.date, r.subject, r.owner, [r.note, r.cancelled ? 'ยกเลิก: ' + r.cancelReason : ''].filter(Boolean).join(' · ')]
+          : [r.seq, r.number, r.date, from, r.toWhom || '-', r.subject, r.owner, [r.note, r.cancelled ? 'ยกเลิก: ' + r.cancelReason : ''].filter(Boolean).join(' · ')] }));
+      }
+      function muRegHead(tab) {
+        if (tab === 'recv') return ['เลขทะเบียนรับ', 'ที่', 'ลงวันที่', 'จาก', 'ถึง', 'เรื่อง', 'การปฏิบัติ', 'หมายเหตุ'];
+        if (tab === 'order') return ['ลำดับ', 'คำสั่งที่', 'ลงวันที่', 'เรื่อง', 'ผู้รับผิดชอบเรื่อง', 'หมายเหตุ'];
+        return ['เลขทะเบียนส่ง', 'ที่', 'ลงวันที่', 'จาก', 'ถึง', 'เรื่อง', 'การปฏิบัติ (เจ้าของเรื่อง)', 'หมายเหตุ'];
+      }
+
+      async function muRenderRegisters() {
+        const body = document.getElementById('sec-registers-body'); if (!body) return;
+        if (!muCanRegister()) { body.innerHTML = '<div class="mu-banner">ทะเบียนเปิดได้เฉพาะธุรการและผู้บริหาร</div>'; return; }
+        MU.reg = MU.reg || { tab: 'recv', year: muThisYear(), data: null };
+        const R = MU.reg;
+        if (!R.data || R.data.year !== R.year) {
+          body.innerHTML = '<div class="mu-small">กำลังโหลดทะเบียน...</div>';
+          await muLoadOutgoing();
+          if (MU.page !== 'sec-registers') return;
+        }
+        const years = Array.from(new Set(((R.data && R.data.years) || []).concat([muThisYear()]).concat(documents.filter(d => d._srv && d._srv.regNo).map(d => Number(String(d._srv.regNo).split('/')[1])).filter(Boolean)))).sort((a, b) => b - a);
+        const tab = R.tab, rows = muRegRows(tab), head = muRegHead(tab);
+        const needCode = (tab === 'send' || tab === 'circular') && !(R.data && R.data.docCode);
+        const recvDocs = documents.filter(d => d._srv && d._srv.regNo);
+        body.innerHTML = `
+          <div class="mu-reg-tabs">${MU_REG_TABS.map(([k, t]) => `<button type="button" class="mu-reg-tab ${k === tab ? 'on' : ''}" data-rtab="${k}">${t}</button>`).join('')}</div>
+          <div class="mu-reg-bar">
+            <label>ปี พ.ศ. <select class="input-field" id="regYear">${years.map(y => `<option ${y === R.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+            ${tab !== 'recv' ? `<button type="button" class="btn btn-primary btn-sm" id="regNew">+ ออกเลข${tab === 'order' ? 'คำสั่ง' : tab === 'circular' ? 'หนังสือเวียน' : 'หนังสือส่ง'}ใหม่</button>` : '<span class="mu-small">หนังสือรับลงทะเบียนอัตโนมัติเมื่อธุรการกด "ลงทะเบียนรับ" ตอนคัดแยกหนังสือ</span>'}
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="regPrint">🖨 พิมพ์ทะเบียน</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="regCsv">⬇ ส่งออก Excel (CSV)</button>
+          </div>
+          ${needCode ? `<div class="mu-banner warn"><div>ยังไม่ได้ตั้ง<strong>รหัสหนังสือของโรงเรียน</strong> (รหัสตัวพยัญชนะและเลขประจำของส่วนราชการ เช่น "ศธ 04xxx.xxx") — ${MU.user.isAdmin ? 'ตั้งได้ที่เมนูชื่อผู้ใช้ › ตั้งค่าระบบและการแจ้งเตือน' : 'แจ้งผู้ดูแลระบบให้ตั้งค่า'} · ระหว่างนี้เลขที่ออกจะมีเฉพาะลำดับเลข</div></div>` : ''}
+          <div id="regForm"></div>
+          <div class="mu-reg-wrap"><table class="mu-reg-table"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}${tab !== 'recv' ? '<th></th>' : ''}</tr></thead>
+          <tbody>${rows.length ? rows.map(r => `<tr class="${r.cancelled ? 'cancelled' : ''}" ${tab === 'recv' ? `data-open="${escapeHtml(r.id)}"` : ''}>${r.cells.map(c => `<td>${escapeHtml(String(c == null ? '' : c))}</td>`).join('')}${tab !== 'recv' ? `<td class="act">${r.cancelled ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-redit="${r.id}">แก้ไข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcancel="${r.id}">ยกเลิกเลข</button> <button type="button" class="btn btn-secondary btn-sm" data-rcopy="${escapeHtml(r.row.number)}">คัดลอกเลข</button>`}</td>` : ''}</tr>`).join('') : `<tr><td colspan="${head.length + 1}" class="mu-small" style="text-align:center;padding:18px">ยังไม่มีรายการในปี ${R.year}</td></tr>`}</tbody></table></div>`;
+        body.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { R.tab = b.dataset.rtab; muRenderRegisters(); });
+        body.querySelector('#regYear').onchange = e => { R.year = Number(e.target.value); muRenderRegisters(); };
+        body.querySelector('#regPrint').onclick = () => muPrintRegister(tab);
+        body.querySelector('#regCsv').onclick = () => muCsvRegister(tab);
+        body.querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => muSelectDoc(tr.dataset.open, true));
+        body.querySelectorAll('[data-rcopy]').forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.rcopy); } catch (e) {} showToast('คัดลอก ' + b.dataset.rcopy); });
+        const nb = body.querySelector('#regNew');
+        if (nb) nb.onclick = () => muRegForm(tab, null, recvDocs);
+        body.querySelectorAll('[data-redit]').forEach(b => b.onclick = () => muRegForm(tab, R.data.rows.find(x => x.id === b.dataset.redit), recvDocs));
+        body.querySelectorAll('[data-rcancel]').forEach(b => b.onclick = () => {
+          const row = R.data.rows.find(x => x.id === b.dataset.rcancel);
+          const m = muModal('ยกเลิกเลข ' + row.number, `<p class="mu-small">เลขที่ยกเลิกจะคงอยู่ในทะเบียนพร้อมเหตุผล และจะไม่นำกลับมาใช้ซ้ำ</p><label class="mu-f">เหตุผล<input class="input-field" id="cxReason" placeholder="เช่น ออกเลขซ้ำ / ยกเลิกการส่งหนังสือ"></label><button type="button" class="btn btn-primary btn-sm" id="cxGo">ยืนยันยกเลิกเลข</button>`);
+          m.querySelector('#cxGo').onclick = e => muBusy(e.target, async () => {
+            await muApi('cancelOutgoing', { id: row.id, reason: m.querySelector('#cxReason').value });
+            m.remove(); await muLoadOutgoing(true); muRenderRegisters(); showToast('ยกเลิกเลขแล้ว');
+          });
+        });
+      }
+
+      function muRegForm(kind, row, recvDocs) {
+        const box = document.getElementById('regForm'); if (!box) return;
+        const a = getActiveDoc();
+        const def = row || { date: todayThai(), toWhom: '', subject: '', owner: MU.user.name, note: '', refDocId: a && a._srv && a._srv.regNo ? a.id : '' };
+        box.innerHTML = `<div class="mu-reg-form">
+          <strong>${row ? 'แก้ไขรายการ ' + escapeHtml(row.number) : 'ออกเลข' + (kind === 'order' ? 'คำสั่ง' : kind === 'circular' ? 'หนังสือเวียน (ว)' : 'หนังสือส่ง') + 'ใหม่ — ระบบให้เลขถัดไปอัตโนมัติ'}</strong>
+          <div class="mu-intake-grid">
+            <label class="mu-f">ลงวันที่<input class="input-field" id="rfDate" value="${escapeHtml(def.date || '')}"></label>
+            ${kind !== 'order' ? `<label class="mu-f">ถึง<input class="input-field" id="rfTo" value="${escapeHtml(def.toWhom || '')}" placeholder="${kind === 'circular' ? 'เช่น ผู้ปกครองนักเรียน / หัวหน้าส่วนราชการที่เกี่ยวข้อง' : 'เช่น ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา...'}"></label>` : ''}
+            <label class="mu-f">เรื่อง<input class="input-field" id="rfSubject" value="${escapeHtml(def.subject || '')}"></label>
+            <label class="mu-f">${kind === 'order' ? 'ผู้รับผิดชอบเรื่อง' : 'เจ้าของเรื่อง / ผู้ปฏิบัติ'}<input class="input-field" id="rfOwner" value="${escapeHtml(def.owner || '')}"></label>
+            ${row ? '' : `<label class="mu-f">อ้างถึงหนังสือรับ (ถ้ามี)<select class="input-field" id="rfRef"><option value="">— ไม่อ้างถึง —</option>${recvDocs.map(d => `<option value="${escapeHtml(d.id)}"${d.id === def.refDocId ? ' selected' : ''}>${escapeHtml(d._srv.regNo + ' — ' + (d.subject || '').slice(0, 60))}</option>`).join('')}</select></label>`}
+            <label class="mu-f">หมายเหตุ<input class="input-field" id="rfNote" value="${escapeHtml(def.note || '')}"></label>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px"><button type="button" class="btn btn-primary btn-sm" id="rfSave">${row ? 'บันทึก' : 'ออกเลข'}</button><button type="button" class="btn btn-secondary btn-sm" id="rfCancel">ปิด</button></div></div>`;
+        const v = id => { const el = box.querySelector(id); return el ? el.value : undefined; };
+        box.querySelector('#rfCancel').onclick = () => { box.innerHTML = ''; };
+        box.querySelector('#rfSave').onclick = e => muBusy(e.target, async () => {
+          const fields = { date: v('#rfDate'), toWhom: v('#rfTo'), subject: v('#rfSubject'), owner: v('#rfOwner'), note: v('#rfNote') };
+          if (row) { await muApi('updateOutgoing', { id: row.id, fields }); showToast('บันทึกแล้ว'); }
+          else {
+            fields.refDocId = v('#rfRef') || '';
+            const r = await muApi('issueNumber', { kind, fields });
+            showToast('ออกเลขแล้ว: ' + r.number);
+          }
+          box.innerHTML = '';
+          await muLoadOutgoing(true); muRenderRegisters();
+        });
+      }
+
+      function muRegTitle(tab) {
+        const t = (MU_REG_TABS.find(x => x[0] === tab) || [])[1] || '';
+        const sc = (MU.settings && MU.settings.schoolName) || '';
+        return `${t} ประจำปี พ.ศ. ${MU.reg.year}${sc ? ' — ' + sc : ''}`;
+      }
+      function muPrintRegister(tab) {
+        const head = muRegHead(tab), rows = muRegRows(tab);
+        const w = window.open('', '_blank');
+        if (!w) { showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กรุณาอนุญาตป๊อปอัป'); return; }
+        w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${escapeHtml(muRegTitle(tab))}</title>
+          <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+          <style>@page{size:A4 landscape;margin:12mm}body{font-family:'Sarabun','TH Sarabun New',sans-serif;font-size:14px}h1{font-size:18px;text-align:center;margin:0 0 10px}
+          table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 6px;vertical-align:top}th{background:#eee}tr.cx td{text-decoration:line-through;color:#555}tr.cx td:last-child{text-decoration:none}</style></head>
+          <body><h1>${escapeHtml(muRegTitle(tab))}</h1><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+          ${rows.map(r => `<tr class="${r.cancelled ? 'cx' : ''}">${r.cells.map(c => `<td>${escapeHtml(String(c == null ? '' : c))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}" style="text-align:center">ไม่มีรายการ</td></tr>`}
+          </tbody></table><script>setTimeout(function(){window.print()},600)<\/script></body></html>`);
+        w.document.close();
+      }
+      function muCsvRegister(tab) {
+        const head = muRegHead(tab), rows = muRegRows(tab);
+        const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const csv = '﻿' + [head.map(esc).join(',')].concat(rows.map(r => r.cells.map(esc).join(','))).join('\r\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = muRegTitle(tab).replace(/[\\/:*?"<>|]/g, '-') + '.csv';
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      }
+
+      // ปุ่ม "ออกเลข" ในส่วนที่ 6 (ร่างหนังสือ) — ใช้เลขจากทะเบียนกลาง
+      function muWireLetterNumber() {
+        const inp = document.getElementById('ltNumber');
+        if (!inp || document.getElementById('ltIssueBox') || !muCanRegister()) return;
+        const box = document.createElement('div');
+        box.id = 'ltIssueBox'; box.className = 'mu-lt-issue';
+        box.innerHTML = `<select class="input-field" id="ltIssueKind"><option value="send">หนังสือส่ง</option><option value="circular">หนังสือเวียน (ว)</option><option value="order">คำสั่ง</option></select><button type="button" class="btn btn-secondary btn-sm" id="ltIssueBtn">ออกเลขจากทะเบียน</button>`;
+        inp.parentNode.appendChild(box);
+        const kindSel = box.querySelector('#ltIssueKind');
+        const sync = () => { const t = (document.querySelector('.letter-type-btn.is-active') || {}).dataset; kindSel.value = t && t.letterType === 'order' ? 'order' : (kindSel.value === 'order' ? 'send' : kindSel.value); };
+        document.querySelectorAll('.letter-type-btn').forEach(b => b.addEventListener('click', () => setTimeout(sync, 0)));
+        sync();
+        box.querySelector('#ltIssueBtn').onclick = e => muBusy(e.target, async () => {
+          if (inp.value.trim() && !box.dataset.confirm) { box.dataset.confirm = '1'; showToast('ช่อง "ที่" มีเลขอยู่แล้ว — กดอีกครั้งเพื่อออกเลขใหม่แทน'); setTimeout(() => { delete box.dataset.confirm; }, 6000); return; }
+          delete box.dataset.confirm;
+          const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+          const day = document.querySelector('[data-lt-field="dateDay"]'), mon = document.querySelector('[data-lt-field="dateMonth"]'), yr = document.querySelector('[data-lt-field="dateYear"]');
+          const date = [day && day.value, mon && mon.value, yr && yr.value].map(x => (x || '').trim()).filter(Boolean).join(' ') || todayThai();
+          const a = getActiveDoc();
+          const r = await muApi('issueNumber', { kind: kindSel.value, fields: { subject: val('ltSubject') || (a && a.subject) || '', toWhom: val('ltTo'), date, owner: MU.user.name, refDocId: a && a._srv && a._srv.regNo ? a.id : '' } });
+          inp.value = r.number;
+          inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+          if (MU.reg) MU.reg.data = null;
+          showToast('ออกเลขแล้ว: ' + r.number + ' (บันทึกในทะเบียนแล้ว)');
+        });
       }
 
       MU.boot();

@@ -33,6 +33,10 @@ var STAGES = {
 // ตามคู่มือการปฏิบัติงานธุรการโรงเรียน (สพฐ.) และระเบียบงานสารบรรณ
 var URGENCY = ['', 'ด่วน', 'ด่วนมาก', 'ด่วนที่สุด'];
 var SECRECY = ['', 'ปกปิด', 'ลับ', 'ลับมาก', 'ลับที่สุด'];
+// ประเภทเรื่องเสนอ (แยกแฟ้มเสนอ) — เรื่องด่วนแยกแฟ้มตามชั้นความเร็ว
+var PRESENT_TYPES = ['', 'เพื่อทราบ', 'เพื่อสั่งการ', 'เพื่อพิจารณา'];
+// ทะเบียนหนังสือส่ง / หนังสือเวียน / คำสั่ง — เลขเรียงต่อเนื่องตลอดปีปฏิทิน
+var OUT_KINDS = { send: 'ทะเบียนหนังสือส่ง', circular: 'ทะเบียนหนังสือเวียน', order: 'ทะเบียนคำสั่ง' };
 var INTAKE = { register: 'ลงทะเบียนรับ', direct: 'ไม่ต้องลงทะเบียน — เสนอผู้เกี่ยวข้องโดยตรง', 'return': 'ไม่ถูกต้อง — ส่งคืนต้นทาง' };
 
 var SHEETS = {
@@ -42,7 +46,9 @@ var SHEETS = {
          'dueDate', 'summary', 'fileId', 'fileName', 'fileMime', 'stage', 'holderRole', 'originRole',
          'createdBy', 'createdByName', 'endorse1', 'endorse2', 'endorse3', 'layout', 'assignees',
          'history', 'updatedAt', 'rev', 'payloadFileId', 'lite', 'deleted', 'attachments',
-         'secrecy', 'intake', 'intakeNote'],
+         'secrecy', 'intake', 'intakeNote', 'presentType'],
+  Outgoing: ['id', 'kind', 'seq', 'year', 'number', 'date', 'toWhom', 'subject', 'owner', 'note', 'refDocId',
+             'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'cancelled', 'cancelReason'],
   Notifications: ['id', 'userId', 'docId', 'title', 'message', 'createdAt', 'readAt'],
   Settings: ['key', 'value'],
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
@@ -85,7 +91,8 @@ var PUBLIC_ACTIONS = { setupStatus: 1, setupAdmin: 1, login: 1 };
 var WRITE_ACTIONS = {
   setupAdmin: 1, createDoc: 1, updateDoc: 1, endorse: 1, saveLayout: 1, distribute: 1, acknowledge: 1,
   fileDoc: 1, markRead: 1, saveDocState: 1, deleteDoc: 1, sendBack: 1, uploadAttachment: 1, deleteAttachment: 1, saveUser: 1, saveSettings: 1, changePassword: 1, saveProfile: 1,
-  newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1
+  newBindCode: 1, checkTelegramBind: 1, unbind: 1, testNotify: 1,
+  classifyDoc: 1, setActingDirector: 1, issueNumber: 1, updateOutgoing: 1, cancelOutgoing: 1
 };
 
 function route_(body) {
@@ -227,6 +234,7 @@ API.classifyDoc = function (b, user) {
   if (!INTAKE[kind]) throw new Error('กรุณาเลือกวิธีคัดแยกหนังสือ');
   if (b.urgency !== undefined) d.urgency = pick_(URGENCY, b.urgency);
   if (b.secrecy !== undefined) d.secrecy = pick_(SECRECY, b.secrecy);
+  if (b.presentType !== undefined) d.presentType = pick_(PRESENT_TYPES, b.presentType);
   var note = clean_(b.note, 1000);
   var cls = classLabel_(d);
   if (kind === 'return' && !note) throw new Error('กรุณาระบุเหตุผลที่ส่งคืน เช่น ส่งผิดหน่วยงาน หรือไม่มีผู้ลงนาม');
@@ -240,7 +248,7 @@ API.classifyDoc = function (b, user) {
   if (kind === 'register') {
     d.regNo = nextRegNo_();
     d.stage = d.originRole; d.holderRole = d.originRole;
-    addHistory_(d, user, 'ลงทะเบียนรับ เลขที่ ' + d.regNo + (cls ? ' (' + cls + ')' : ''));
+    addHistory_(d, user, 'ลงทะเบียนรับ เลขที่ ' + d.regNo + (cls ? ' (' + cls + ')' : '') + (d.presentType ? ' — เสนอ' + d.presentType.replace(/^เพื่อ/, 'เพื่อ') : ''));
     saveDoc_(d);
     log_(user, 'classify', d.id, 'register ' + d.regNo);
     return { stage: d.stage, holderRole: d.holderRole, regNo: d.regNo, rev: d.rev };
@@ -286,6 +294,7 @@ API.updateDoc = function (b, user) {
   });
   if (f.urgency !== undefined) d.urgency = pick_(URGENCY, f.urgency);
   if (f.secrecy !== undefined) d.secrecy = pick_(SECRECY, f.secrecy);
+  if (f.presentType !== undefined) d.presentType = pick_(PRESENT_TYPES, f.presentType);
   if (f.summary !== undefined) d.summary = clean_(f.summary, 4000);
   addHistory_(d, user, 'แก้ไขรายละเอียดหนังสือ');
   saveDoc_(d);
@@ -518,6 +527,7 @@ API.saveDocState = function (b, user) {
   });
   if (f.urgency !== undefined) d.urgency = pick_(URGENCY, f.urgency);
   if (f.secrecy !== undefined) d.secrecy = pick_(SECRECY, f.secrecy);
+  if (f.presentType !== undefined) d.presentType = pick_(PRESENT_TYPES, f.presentType);
   saveDoc_(d);
   return { rev: d.rev };
 };
@@ -627,7 +637,7 @@ API.getSettings = function (b, user) {
 API.saveSettings = function (b, user) {
   requireAdmin_(user);
   var s = b.settings || {};
-  ['schoolName', 'appUrl', 'telegramBotName', 'lineOaId'].forEach(function (k) {
+  ['schoolName', 'appUrl', 'telegramBotName', 'lineOaId', 'docCode', 'orderIssuer'].forEach(function (k) {
     if (s[k] !== undefined) setSetting_(k, clean_(s[k]));
   });
   ['hasDeputy', 'emailEnabled'].forEach(function (k) {
@@ -819,7 +829,7 @@ function docSummary_(d, user) {
   return {
     id: d.id, regNo: d.regNo, receivedAt: d.receivedAt, docNo: d.docNo, docDate: d.docDate,
     fromAgency: d.fromAgency, toWhom: d.toWhom, subject: d.subject, urgency: d.urgency, dueDate: d.dueDate,
-    secrecy: d.secrecy || '', intake: d.intake || '', intakeNote: d.intakeNote || '',
+    secrecy: d.secrecy || '', intake: d.intake || '', intakeNote: d.intakeNote || '', presentType: d.presentType || '',
     fileName: d.fileName, fileMime: d.fileMime, hasFile: !!d.fileId,
     stage: d.stage, stageLabel: STAGES[d.stage] || d.stage, holderRole: d.holderRole,
     holderLabel: d.stage === 'distributed' || d.stage === 'filed' || d.stage === 'rejected' ? '' : ROLES[d.holderRole],
@@ -1038,9 +1048,109 @@ function publicSettings_() {
     schoolName: s.schoolName || '', hasDeputy: s.hasDeputy !== 'false', emailEnabled: s.emailEnabled === 'true',
     lineEnabled: !!s.lineToken, telegramEnabled: !!s.telegramToken,
     telegramBotName: s.telegramBotName || '', lineOaId: s.lineOaId || '',
-    actingDirectorId: s.actingDirectorId || '', actingDirectorName: actingName_(s.actingDirectorId)
+    actingDirectorId: s.actingDirectorId || '', actingDirectorName: actingName_(s.actingDirectorId),
+    docCode: s.docCode || '', orderIssuer: s.orderIssuer || ''
   };
 }
+
+/* ============================== ทะเบียนหนังสือส่ง / หนังสือเวียน / คำสั่ง ============================== */
+
+function canRegister_(user) {
+  return isTrue_(user.isAdmin) || ['clerk', 'deputy', 'director'].indexOf(user.role) !== -1;
+}
+
+function outRows_() {
+  return readAll_('Outgoing').map(function (r) {
+    var o = {};
+    SHEETS.Outgoing.forEach(function (k) { o[k] = r[k]; });
+    o.seq = Number(r.seq) || 0; o.year = Number(r.year) || 0; o.cancelled = isTrue_(r.cancelled);
+    if (o.createdAt instanceof Date) o.createdAt = o.createdAt.toISOString();
+    if (o.updatedAt instanceof Date) o.updatedAt = o.updatedAt.toISOString();
+    return o;
+  });
+}
+
+function formatOutNumber_(kind, seq, year) {
+  var code = String(getSettings_().docCode || '').trim();
+  if (kind === 'order') return seq + '/' + year;
+  if (kind === 'circular') return code ? code + '/ว ' + seq : 'ว ' + seq;
+  return code ? code + '/' + seq : String(seq);
+}
+
+API.listOutgoing = function (b, user) {
+  if (!canRegister_(user)) throw new Error('ทะเบียนหนังสือส่งเปิดได้เฉพาะธุรการและผู้บริหาร');
+  var year = Number(b.year) || (new Date().getFullYear() + 543);
+  var rows = outRows_().filter(function (r) { return r.year === year && (!b.kind || r.kind === b.kind); });
+  rows.sort(function (a, c) { return a.kind === c.kind ? a.seq - c.seq : String(a.kind).localeCompare(String(c.kind)); });
+  var years = {};
+  outRows_().forEach(function (r) { years[r.year] = 1; });
+  years[new Date().getFullYear() + 543] = 1;
+  return { year: year, rows: rows, years: Object.keys(years).map(Number).sort(function (a, c) { return c - a; }),
+    docCode: getSettings_().docCode || '', orderIssuer: getSettings_().orderIssuer || getSettings_().schoolName || '' };
+};
+
+/** ออกเลข: เรียงลำดับต่อเนื่องตลอดปีปฏิทิน แยกชุดหนังสือส่ง / หนังสือเวียน (ว) / คำสั่ง — เลขที่ยกเลิกไม่นำกลับมาใช้ซ้ำ */
+API.issueNumber = function (b, user) {
+  if (!canRegister_(user)) throw new Error('ออกเลขได้เฉพาะธุรการและผู้บริหาร');
+  var kind = String(b.kind || '');
+  if (!OUT_KINDS[kind]) throw new Error('ไม่รู้จักชนิดทะเบียน');
+  var f = b.fields || {};
+  if (!String(f.subject || '').trim()) throw new Error('กรุณากรอกเรื่อง');
+  var year = new Date().getFullYear() + 543;
+  var max = 0;
+  outRows_().forEach(function (r) { if (r.kind === kind && r.year === year) max = Math.max(max, r.seq); });
+  var seq = max + 1;
+  var now = nowIso_();
+  var row = {
+    id: 'O' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), kind: kind, seq: seq, year: year,
+    number: formatOutNumber_(kind, seq, year), date: clean_(f.date) || thaiDate_(new Date()),
+    toWhom: clean_(f.toWhom), subject: clean_(f.subject), owner: clean_(f.owner) || user.name, note: clean_(f.note, 1000),
+    refDocId: clean_(f.refDocId), createdBy: user.id, createdByName: user.name, createdAt: now, updatedAt: now,
+    cancelled: false, cancelReason: ''
+  };
+  appendRow_('Outgoing', row);
+  log_(user, 'issue-' + kind, row.refDocId, row.number + ' ' + row.subject);
+  if (row.refDocId) {
+    try {
+      var d = getDoc_(row.refDocId);
+      addHistory_(d, user, 'ออกเลข' + OUT_KINDS[kind].replace('ทะเบียน', '') + ' ที่ ' + row.number + ' — ' + row.subject);
+      saveDocKeepRev_(d);
+    } catch (e) {}
+  }
+  return row;
+};
+
+function outRowFor_(id, user) {
+  var found = findRow_('Outgoing', 'id', String(id || ''));
+  if (!found) throw new Error('ไม่พบรายการในทะเบียน');
+  var o = outRows_().filter(function (r) { return r.id === found.obj.id; })[0];
+  if (!isTrue_(user.isAdmin) && user.role !== 'clerk' && o.createdBy !== user.id) throw new Error('แก้ไขได้เฉพาะผู้ออกเลข ธุรการ หรือผู้ดูแลระบบ');
+  return { index: found.index, row: o };
+}
+
+API.updateOutgoing = function (b, user) {
+  if (!canRegister_(user)) throw new Error('ไม่มีสิทธิ์');
+  var x = outRowFor_(b.id, user);
+  var f = b.fields || {};
+  ['date', 'toWhom', 'subject', 'owner'].forEach(function (k) { if (f[k] !== undefined) x.row[k] = clean_(f[k]); });
+  if (f.note !== undefined) x.row.note = clean_(f.note, 1000);
+  if (!String(x.row.subject || '').trim()) throw new Error('กรุณากรอกเรื่อง');
+  x.row.updatedAt = nowIso_();
+  writeRow_('Outgoing', x.index, x.row);
+  log_(user, 'update-outgoing', x.row.refDocId, x.row.number);
+  return x.row;
+};
+
+API.cancelOutgoing = function (b, user) {
+  if (!canRegister_(user)) throw new Error('ไม่มีสิทธิ์');
+  var x = outRowFor_(b.id, user);
+  var reason = clean_(b.reason, 500);
+  if (!reason) throw new Error('กรุณาระบุเหตุผลที่ยกเลิกเลข');
+  x.row.cancelled = true; x.row.cancelReason = reason; x.row.updatedAt = nowIso_();
+  writeRow_('Outgoing', x.index, x.row);
+  log_(user, 'cancel-outgoing', x.row.refDocId, x.row.number + ' ' + reason);
+  return x.row;
+};
 
 function actingName_(id) {
   if (!id) return '';
