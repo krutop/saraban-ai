@@ -2249,6 +2249,8 @@
     .mu-reg-form { border: 1.5px solid #bae6fd; background: #f0f9ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
     .mu-reg-form .mu-f { display: block; font-size: 12.5px; font-weight: 600; } .mu-reg-form .input-field { margin-top: 3px; width: 100%; }
     .btn.mu-danger { color: #b91c1c; border-color: #fca5a5; }
+    .mu-connect-foot { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 12.5px; color: #475569; text-align: center; }
+    .mu-connect-foot a { color: #1d4ed8; }
     .mu-lt-issue { display: flex; gap: 6px; margin-top: 6px; } .mu-lt-issue select { width: auto; flex: 1; }
     .mu-pt-sel { font: inherit; font-size: 12.5px; padding: 1px 4px; border-radius: 6px; border: 1px solid #94a3b8; }
     .mu-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 4px; margin: 2px 4px 0 0; border: 1.5px solid; vertical-align: middle; }
@@ -10472,7 +10474,18 @@
       // MULTI-USER LAYER — Login แยกบทบาท + เดินหนังสือตามสายงานผ่าน Google Apps Script
       // ธุรการ → (รอง ผอ.) → ผอ. → ส่งกลับรอง ผอ./ธุรการ → แจ้งผู้เกี่ยวข้อง
       // =====================================================================
-      const MU_API_URL = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec';
+      // ระบบหลังบ้านตั้งต้น (โรงเรียนบ้านโคกไพล) — โรงเรียนอื่นเชื่อมต่อระบบของตนเองได้ด้วยลิงก์ ?school=URL หรือหน้า "เชื่อมต่อระบบของโรงเรียน"
+      const MU_DEFAULT_API = 'https://script.google.com/macros/s/AKfycbz4vjPd6vNj17t5ct0kU1e6QaU6jB_0rSL1O7L9z-X0WncYA3dm-t68krt0yAOuXrd_YA/exec';
+      const MU_BACKEND_REQUIRED = 10;   // ต้องตรงกับ BACKEND_VERSION ใน Code.gs รุ่นล่าสุด
+      const MU_CODE_URL = 'https://github.com/krutop/saraban-ai/blob/main/Code.gs';
+      const MU_GUIDE_URL = 'https://github.com/krutop/saraban-ai/blob/main/SETUP.md';
+      const MU_API_RX = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+      function muNormApi(v) {
+        v = String(v || '').trim();
+        if (/^AKfy[A-Za-z0-9_-]{20,}$/.test(v)) v = 'https://script.google.com/macros/s/' + v + '/exec';
+        v = v.replace(/\/dev$/, '/exec').replace(/[?#].*$/, '');
+        return MU_API_RX.test(v) ? v : '';
+      }
       const MU_ROLE_LABEL = { clerk: 'เจ้าหน้าที่ธุรการ', deputy: 'รองผู้อำนวยการโรงเรียน', director: 'ผู้อำนวยการโรงเรียน', staff: 'ครู/บุคลากร' };
       const MU_TIER_OF_ROLE = { clerk: 1, deputy: 2, director: 3 };
       // รองผู้อำนวยการเกษียนแทน ผอ. ได้กรณีเดียว: ได้รับแต่งตั้งให้รักษาการในตำแหน่งผู้อำนวยการ
@@ -10544,7 +10557,7 @@
       async function muApi(action, data) {
         let res;
         try {
-          res = await fetch(MU_API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: MU.token }, data || {})) });
+          res = await fetch(MU.apiUrl || MU_DEFAULT_API, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: MU.token }, data || {})) });
         } catch (err) {
           throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
         }
@@ -11364,6 +11377,7 @@
         const qd = new URLSearchParams(location.search).get('doc');
         if (qd) { history.replaceState(null, '', location.pathname); muSelectDoc(qd, true); }
         muOfferLocalImport();
+        muVersionBanner();
       }
 
       function muLogout(reason) {
@@ -11381,6 +11395,68 @@
         return ov;
       }
 
+      // ---------- เชื่อมต่อระบบของโรงเรียน (ใช้หน้าเว็บเดียวกันได้หลายโรงเรียน) ----------
+      function muConnectLink() {
+        const other = MU.apiUrl && MU.apiUrl !== MU_DEFAULT_API;
+        const old = MU.backendVersion !== undefined && MU.backendVersion < MU_BACKEND_REQUIRED;
+        return `${old ? `<div class="mu-small" style="color:#9a3d00;margin-top:8px">ระบบหลังบ้านของโรงเรียนนี้เป็นรุ่นเก่า — ผู้ดูแลระบบควรอัปเดต Code.gs</div>` : ''}
+          <div class="mu-connect-foot">${other ? '🏫 ใช้ระบบของโรงเรียนที่เชื่อมต่อไว้ · ' : ''}<a href="#" id="muConnectOpen">เชื่อมต่อระบบของโรงเรียนอื่น / ติดตั้งให้โรงเรียนของท่าน</a></div>`;
+      }
+      function muWireConnectLink(ov) {
+        const a = ov && ov.querySelector('#muConnectOpen');
+        if (a) a.onclick = e => { e.preventDefault(); muRenderConnect(); };
+      }
+      function muRenderConnect(err, typed) {
+        const cur = MU.apiUrl || MU_DEFAULT_API;
+        const ov = muLoginShell(`
+          <h3 style="margin:4px 0 6px">เชื่อมต่อระบบของโรงเรียน</h3>
+          <p class="mu-small">แต่ละโรงเรียนมีระบบหลังบ้านของตนเอง (Google Sheet + Apps Script ในบัญชี Google ของโรงเรียน) ข้อมูลหนังสือจึงอยู่ใน Drive ของโรงเรียนนั้น ไม่ปนกับโรงเรียนอื่น · วาง <b>URL เว็บแอป</b> ที่ได้จากการ Deploy (ลงท้ายด้วย <code>/exec</code>)</p>
+          ${err ? `<div class="mu-error">${escapeHtml(err)}</div>` : ''}
+          <label class="mu-f">URL เว็บแอปของโรงเรียน<input class="input-field" id="muApiIn" value="${escapeHtml(typed !== undefined ? typed : (cur === MU_DEFAULT_API ? '' : cur))}" placeholder="https://script.google.com/macros/s/..../exec" autocapitalize="none"></label>
+          <div id="muApiTest" class="mu-small"></div>
+          <button type="button" class="btn btn-primary" id="muApiGo" style="width:100%;justify-content:center;margin-top:6px">ทดสอบและเชื่อมต่อ</button>
+          <div class="mu-connect-foot">
+            ${cur !== MU_DEFAULT_API ? '<a href="#" id="muApiReset">กลับไปใช้ระบบตั้งต้นของหน้าเว็บนี้</a> · ' : ''}<a href="#" id="muApiBack">← กลับ</a> ·
+            <a href="${MU_GUIDE_URL}" target="_blank" rel="noopener">คู่มือติดตั้งสำหรับโรงเรียนใหม่</a></div>`);
+        const go = ov.querySelector('#muApiGo');
+        go.onclick = async () => {
+          const typedVal = ov.querySelector('#muApiIn').value;
+          const url = muNormApi(typedVal);
+          if (!url) return muRenderConnect('URL ไม่ถูกต้อง — ต้องเป็นรูปแบบ https://script.google.com/macros/s/…/exec', typedVal);
+          go.disabled = true; go.textContent = 'กำลังทดสอบ...';
+          try {
+            const r = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'setupStatus' }) });
+            const j = await r.json();
+            if (!j.ok) throw new Error(j.error || 'ระบบตอบกลับไม่ถูกต้อง');
+            muStore('saraban.mu.api', url === MU_DEFAULT_API ? null : url);
+            muStore('saraban.mu.token', null);
+            location.href = location.pathname + (url === MU_DEFAULT_API ? '' : '?school=' + encodeURIComponent(url));
+          } catch (e) {
+            muRenderConnect('เชื่อมต่อไม่ได้: ' + (e.message || e) + ' — ตรวจว่า Deploy เป็น Web app และตั้ง "Who has access: Anyone" แล้ว', typedVal);
+          }
+        };
+        const rs = ov.querySelector('#muApiReset');
+        if (rs) rs.onclick = e => { e.preventDefault(); muStore('saraban.mu.api', null); muStore('saraban.mu.token', null); location.href = location.pathname; };
+        ov.querySelector('#muApiBack').onclick = e => { e.preventDefault(); location.reload(); };
+      }
+      function muSchoolLink() {
+        const url = MU.apiUrl || MU_DEFAULT_API;
+        return location.origin + location.pathname + (url === MU_DEFAULT_API ? '' : '?school=' + encodeURIComponent(url));
+      }
+      function muVersionBanner() {
+        const v = Number(MU.settings && MU.settings.backendVersion) || 0;
+        if (!MU.user || !MU.user.isAdmin || v >= MU_BACKEND_REQUIRED || document.getElementById('muVerBanner')) return;
+        if (muStore('saraban.mu.verSkip') === String(MU_BACKEND_REQUIRED)) return;
+        const box = document.createElement('div');
+        box.id = 'muVerBanner'; box.className = 'mu-banner warn';
+        box.innerHTML = `<div><strong>ระบบหลังบ้าน (Code.gs) ของโรงเรียนเป็นรุ่นเก่า</strong> (รุ่น ${v || 'ไม่ระบุ'} · หน้าเว็บต้องการรุ่น ${MU_BACKEND_REQUIRED}) บางฟีเจอร์อาจใช้ไม่ได้ ·
+          วิธีอัปเดต: เปิด Google Sheet ของระบบ › ส่วนขยาย › Apps Script › วางโค้ดจาก <a href="${MU_CODE_URL}" target="_blank" rel="noopener">Code.gs รุ่นล่าสุด</a> แทนของเดิม › บันทึก › การทำให้ใช้งานได้ › จัดการการทำให้ใช้งานได้ › แก้ไข (รูปดินสอ) › เวอร์ชัน: เวอร์ชันใหม่ › การทำให้ใช้งานได้ (URL เดิมใช้ต่อได้) · <a href="${MU_GUIDE_URL}" target="_blank" rel="noopener">คู่มือ</a></div>
+          <div class="mu-banner-actions"><button type="button" class="btn btn-secondary btn-sm" id="muVerSkip">ซ่อนไว้ก่อน</button></div>`;
+        const reg = document.getElementById('sec-register') || document.body.firstChild;
+        reg.parentNode.insertBefore(box, reg);
+        box.querySelector('#muVerSkip').onclick = () => { muStore('saraban.mu.verSkip', String(MU_BACKEND_REQUIRED)); box.remove(); };
+      }
+
       function muRoleOptions(sel) {
         return Object.keys(MU_ROLE_LABEL).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${MU_ROLE_LABEL[k]}</option>`).join('');
       }
@@ -11393,7 +11469,8 @@
             <label class="mu-f">รหัสผ่าน<input class="input-field" id="muPass" type="password" autocomplete="current-password"></label>
             <button type="submit" class="btn btn-primary" id="muLoginBtn" style="width:100%;justify-content:center;margin-top:6px">เข้าสู่ระบบ</button>
           </form>
-          <p class="mu-small">เจ้าหน้าที่ธุรการ · รองผู้อำนวยการ · ผู้อำนวยการ · ครู ใช้บัญชีที่ผู้ดูแลระบบสร้างให้</p>`);
+          <p class="mu-small">เจ้าหน้าที่ธุรการ · รองผู้อำนวยการ · ผู้อำนวยการ · ครู ใช้บัญชีที่ผู้ดูแลระบบสร้างให้</p>${muConnectLink()}`);
+        muWireConnectLink(ov);
         ov.querySelector('#muLoginForm').onsubmit = async ev => {
           ev.preventDefault();
           const b = ov.querySelector('#muLoginBtn'); b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ...';
@@ -11413,7 +11490,8 @@
           <label class="mu-f">บทบาทในสายงานเกษียน<select class="input-field" id="muRole">${muRoleOptions('clerk')}</select></label>
           <div class="mu-grid2"><label class="mu-f">ชื่อผู้ใช้ (อังกฤษ)<input class="input-field" id="muUser" autocapitalize="none"></label>
           <label class="mu-f">รหัสผ่าน (≥ 6 ตัว)<input class="input-field" id="muPass" type="password" autocomplete="new-password"></label></div>
-          <button type="button" class="btn btn-primary" id="muSetupBtn" style="width:100%;justify-content:center;margin-top:6px">สร้างบัญชีและเข้าสู่ระบบ</button>`);
+          <button type="button" class="btn btn-primary" id="muSetupBtn" style="width:100%;justify-content:center;margin-top:6px">สร้างบัญชีและเข้าสู่ระบบ</button>${muConnectLink()}`);
+        muWireConnectLink(ov);
         ov.querySelector('#muSetupBtn').onclick = async () => {
           try {
             await muOnLogin(await muApi('setupAdmin', {
@@ -12105,8 +12183,17 @@
 
       MU.boot = async function () {
         document.body.classList.add('mu-guest');
-        const msg = new URLSearchParams(location.search).get('msg');
-        if (msg) history.replaceState(null, '', location.pathname);
+        const qs = new URLSearchParams(location.search);
+        const msg = qs.get('msg');
+        // ลิงก์ของโรงเรียน: ?school=<URL เว็บแอป Apps Script ของโรงเรียน>
+        if (qs.get('school') !== null) {
+          const want = muNormApi(qs.get('school'));
+          if (want && want !== (muStore('saraban.mu.api') || MU_DEFAULT_API)) { muStore('saraban.mu.api', want === MU_DEFAULT_API ? null : want); muStore('saraban.mu.token', null); }
+          qs.delete('school');
+        }
+        MU.apiUrl = muStore('saraban.mu.api') || MU_DEFAULT_API;
+        if (msg) qs.delete('msg');
+        if (msg || location.search !== (qs.toString() ? '?' + qs : '')) history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
         MU.token = muStore('saraban.mu.token') || '';
         muLoginShell('<div class="mu-small" style="text-align:center;padding:18px">กำลังเชื่อมต่อระบบ...</div>');
         if (MU.token) {
@@ -12115,10 +12202,12 @@
         try {
           const st = await muApi('setupStatus');
           MU.settings.schoolName = st.schoolName;
+          MU.backendVersion = Number(st.backendVersion) || 0;
           if (st.needsSetup) return muRenderSetup();
           muRenderLogin(msg || '');
         } catch (err) {
-          muLoginShell(`<div class="mu-error">${escapeHtml(err.message)}</div><button type="button" class="btn btn-primary" onclick="location.reload()">ลองใหม่</button>`);
+          const ov = muLoginShell(`<div class="mu-error">เชื่อมต่อระบบของโรงเรียนไม่ได้: ${escapeHtml(err.message)}</div><button type="button" class="btn btn-primary" onclick="location.reload()">ลองใหม่</button>${muConnectLink()}`);
+          muWireConnectLink(ov);
         }
       };
 
@@ -12353,8 +12442,11 @@
           body.innerHTML = `
             <label class="mu-f">ชื่อโรงเรียน<input class="input-field" id="stSchool" value="${escapeHtml(s.schoolName || '')}"></label>
             <label class="mu-chk"><input type="checkbox" id="stDep" ${s.hasDeputy !== 'false' ? 'checked' : ''}> โรงเรียนมีรองผู้อำนวยการ (หนังสือผ่านรอง ผอ. ก่อนถึง ผอ. และส่งกลับรอง ผอ. หลัง ผอ. สั่งการ)</label>
-            <label class="mu-f">URL หน้าเว็บ (ใช้ทำลิงก์ในข้อความแจ้งเตือน)<input class="input-field" id="stUrl" value="${escapeHtml(s.appUrl || location.origin + location.pathname)}"></label>
+            <label class="mu-f">URL หน้าเว็บ (ใช้ทำลิงก์ในข้อความแจ้งเตือน)<input class="input-field" id="stUrl" value="${escapeHtml(s.appUrl || muSchoolLink())}"></label>
             ${s.driveFolderUrl ? `<p class="mu-small">ไฟล์หนังสือเก็บที่ <a href="${escapeHtml(s.driveFolderUrl)}" target="_blank" rel="noopener">โฟลเดอร์ Google Drive</a></p>` : ''}
+            <h4>ลิงก์เข้าใช้ระบบของโรงเรียน</h4>
+            <p class="mu-small">ส่งลิงก์นี้ให้บุคลากรของโรงเรียน เปิดแล้วเชื่อมต่อระบบของโรงเรียนนี้ให้อัตโนมัติ · หลังบ้านรุ่น ${escapeHtml(String((MU.settings && MU.settings.backendVersion) || 'ไม่ระบุ'))} (หน้าเว็บต้องการรุ่น ${MU_BACKEND_REQUIRED})</p>
+            <div style="display:flex;gap:6px"><input class="input-field" id="stLink" readonly value="${escapeHtml(muSchoolLink())}"><button type="button" class="btn btn-secondary btn-sm" id="stLinkCopy">คัดลอก</button></div>
             <h4>ทะเบียนหนังสือส่ง / คำสั่ง</h4>
             <label class="mu-f">รหัสหนังสือของโรงเรียน (รหัสตัวพยัญชนะและเลขประจำของส่วนราชการ ใช้ในช่อง "ที่")<input class="input-field" id="stCode" value="${escapeHtml(s.docCode || '')}" placeholder="เช่น ศธ 04xxx.xxx — ใช้ตามที่ต้นสังกัดกำหนด"></label>
             <label class="mu-f">ส่วนราชการที่ออกหนังสือ/คำสั่ง (ช่อง "จาก" ในทะเบียน)<input class="input-field" id="stIssuer" value="${escapeHtml(s.orderIssuer || '')}" placeholder="เช่น โรงเรียน..."></label>
@@ -12369,6 +12461,7 @@
             <label class="mu-f">ชื่อบอท (เช่น @school_saraban_bot)<input class="input-field" id="stTgName" value="${escapeHtml(s.telegramBotName || '')}"></label>
             <button type="button" class="btn btn-primary btn-sm" id="stSave">บันทึกการตั้งค่า</button>`;
           const $m = q => body.querySelector(q);
+          $m('#stLinkCopy').onclick = () => { try { navigator.clipboard.writeText($m('#stLink').value); } catch (e) {} $m('#stLink').select(); showToast('คัดลอกลิงก์แล้ว'); };
           $m('#stSave').onclick = e => muBusy(e.target, async () => {
             await muApi('saveSettings', { settings: { schoolName: $m('#stSchool').value, hasDeputy: $m('#stDep').checked, appUrl: $m('#stUrl').value, emailEnabled: $m('#stEmail').checked, lineToken: $m('#stLine').value, lineOaId: $m('#stLineId').value, telegramToken: $m('#stTg').value, telegramBotName: $m('#stTgName').value, docCode: $m('#stCode').value, orderIssuer: $m('#stIssuer').value } });
             if (MU.reg) MU.reg.data = null;

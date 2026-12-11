@@ -56,6 +56,9 @@ var SHEETS = {
   Log: ['time', 'userId', 'userName', 'action', 'docId', 'detail']
 };
 
+/** รุ่นของหลังบ้าน — หน้าเว็บใช้ตรวจว่าโรงเรียนต้องอัปเดต Code.gs หรือไม่ (เพิ่มเลขทุกครั้งที่ API เปลี่ยน) */
+var BACKEND_VERSION = 10;
+
 var SECRET_SETTING_KEYS = ['lineToken', 'telegramToken'];
 var TOKEN_HOURS = 24 * 7;
 
@@ -119,7 +122,7 @@ API.setupStatus = function () {
   var s = getSettings_();
   return {
     needsSetup: readAll_('Users').length === 0,
-    schoolName: s.schoolName || '',
+    schoolName: s.schoolName || '', backendVersion: BACKEND_VERSION,
     hasDeputy: s.hasDeputy !== 'false'
   };
 };
@@ -1054,7 +1057,7 @@ function publicSettings_() {
     lineEnabled: !!s.lineToken, telegramEnabled: !!s.telegramToken,
     telegramBotName: s.telegramBotName || '', lineOaId: s.lineOaId || '',
     actingDirectorId: s.actingDirectorId || '', actingDirectorName: actingName_(s.actingDirectorId),
-    docCode: s.docCode || '', orderIssuer: s.orderIssuer || ''
+    docCode: s.docCode || '', orderIssuer: s.orderIssuer || '', backendVersion: BACKEND_VERSION
   };
 }
 
