@@ -4163,7 +4163,8 @@
 
         metaRenderEditBar(doc);
         if (metaEditingId === doc.id) {
-          metaRenderForm(doc);
+          // ระบบรีเฟรชข้อมูลจากเซิร์ฟเวอร์ทุก 1 นาที — ถ้ากำลังแก้อยู่ ไม่สร้างฟอร์มใหม่ (ข้อความที่พิมพ์ไม่หาย)
+          if (!docMetaGrid.querySelector('#metaEditForm[data-doc="' + doc.id + '"]')) metaRenderForm(doc);
         } else docMetaGrid.innerHTML = `
           <div class="meta-item">
             <div class="meta-label">เลขที่หนังสือ / ลงวันที่</div>
@@ -4245,15 +4246,19 @@
         if (b) b.onclick = () => { metaEditingId = doc.id; renderStep1(doc); const f = docMetaGrid.querySelector('input'); if (f) f.focus(); };
       }
       function metaRenderForm(doc) {
-        docMetaGrid.innerHTML = `<form class="meta-edit-form" id="metaEditForm">
+        const docId = doc.id;
+        docMetaGrid.innerHTML = `<form class="meta-edit-form" id="metaEditForm" data-doc="${escapeHtml(docId)}">
           ${META_FIELDS.map(([k, label, cls]) => `<label class="${cls || ''}">${label}<input class="input-field" name="${k}" value="${escapeHtml(doc[k] || '')}" autocomplete="off"></label>`).join('')}
           <div class="mu-small full" style="font-weight:400">ตรวจกับต้นฉบับทางขวา (ซูมได้) · บันทึกแล้วทะเบียนรับและคำเกษียนที่ยังไม่ได้พิมพ์แก้เองจะใช้ข้อมูลใหม่</div>
           <div class="mef-actions"><button type="button" class="btn btn-secondary btn-sm" id="metaCancel">ยกเลิก</button><button type="submit" class="btn btn-primary btn-sm">บันทึกข้อมูล</button></div>
         </form>`;
         const form = document.getElementById('metaEditForm');
-        document.getElementById('metaCancel').onclick = () => { metaEditingId = null; renderStep1(doc); };
+        document.getElementById('metaCancel').onclick = () => { metaEditingId = null; renderStep1(getActiveDoc()); };
         form.onsubmit = e => {
           e.preventDefault();
+          // ใช้หนังสือฉบับล่าสุดในระบบ (ระหว่างแก้อาจถูกโหลดใหม่จากเซิร์ฟเวอร์)
+          doc = documents.find(d => d.id === docId) || doc;
+          if (doc._lite || doc._loading) { showToast('กำลังโหลดหนังสือจากระบบกลาง — รอสักครู่แล้วกดบันทึกอีกครั้ง (ข้อความที่พิมพ์ยังอยู่)'); return; }
           const changed = [];
           META_FIELDS.forEach(([k, label]) => {
             const v = String(form.elements[k].value || '').replace(/\s+/g, ' ').trim();
@@ -4261,7 +4266,6 @@
           });
           metaEditingId = null;
           if (changed.length) {
-            doc.history = doc.history || [];
             doc.metaEditedAt = new Date().toISOString();
             renderAll();
             scheduleSave();
@@ -11532,7 +11536,7 @@
         docs.forEach(d => {
           const s = byId[d.id]; if (!s) return;
           const newer = Number(s.rev) > Number(d._rev || 0);
-          if (!d._lite && newer) {
+          if (!d._lite && newer && d.id !== metaEditingId) {
             const dirty = muHash(muSerialize(d)) !== d._syncedSig;
             if (!dirty) { d._lite = true; }
           }
@@ -12409,6 +12413,7 @@
       window.SarabanMU = { detectClass: t => muDetectClass(t), dept: v => normalizeSchoolDept(v), classifyDept: t => classifySchoolDepartment(t),
         docs: () => documents.map(d => ({ id: d.id, subject: d.subject, sample: Boolean(d._sample), lite: Boolean(d._lite), srv: d._srv || null, stage: ensureRoutingFlow(d).currentStage })),
         activeId: () => activeDocId,
+        refresh: () => muRefreshList(),
         get: id => { const d = documents.find(x => x.id === id); return d ? { docNo: d.docNo, subject: d.subject, sender: d.sender, ownerDept: d.ownerDept, ocrEngine: d.ocrEngine || '', rawText: String(d.rawText || ''), summaryActions: (d.summaryActions || []).slice() } : null; },
         boxes: () => (activeCanvasBoxes || []).map(b => ({ key: b.key, rect: Object.assign({}, b.rect) })),
         stamps: () => { const d = getActiveDoc(); const o = {}; Object.keys(d.krubStamps || {}).forEach(k => { o[k] = (d.krubStamps[k] || []).map(x => ({ uid: x.uid, x: x.x, y: x.y, hidden: Object.keys(x.hidden || {}), rect: ksRect(x) })); }); return o; },
